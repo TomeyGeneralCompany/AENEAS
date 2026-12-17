@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "walt-mail"
+version = "1.0.0"
+description = "Standalone local-first IMAP keyword-bucket email organizer by Tomey General Company, LLC"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Tomey General Company, LLC" }]
+dependencies = []
+
+[project.scripts]
+walt-mail = "walt_mail.server:main"
+
+[tool.setuptools.packages.find]
+include = ["walt_mail*"]
+
+[tool.setuptools.package-data]
+walt_mail = ["brand/*.png"]
