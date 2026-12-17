@@ -15,7 +15,7 @@
   // Paste your Gumroad Product ID(s) here before uploading to the KaiStore publisher portal.
   var GUMROAD_PRODUCT_IDS = {
     aeneas_standalone: "",
-    complete_suite: ""
+    complete_suite: "fp-4_o-iAw3HhV2jhskIKw=="
   };
 
   // Pure-ES5 SHA-256 (returns Uint8Array of 32 bytes)

@@ -55,7 +55,7 @@ GUMROAD_VERIFY_URL = "https://api.gumroad.com/v2/licenses/verify"
 GUMROAD_MAX_USES = 2
 GUMROAD_PRODUCT_IDS: dict[str, str] = {
     "aeneas_standalone": "",   # Paste your AENEAS standalone Gumroad product_id here
-    "complete_suite": "",      # Optional: paste your Tomey General Complete Suite Gumroad product_id here
+    "complete_suite": "fp-4_o-iAw3HhV2jhskIKw==",      # Optional: paste your Tomey General Complete Suite Gumroad product_id here
 }
 
 DEFAULT_PURCHASE_URL = "https://tomeygeneral.gumroad.com"
