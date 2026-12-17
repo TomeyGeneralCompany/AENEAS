@@ -25,7 +25,9 @@
     }
   },
   "default_locale": "en-US",
-  "categories": ["utilities"],
+  "categories": [
+    "utilities"
+  ],
   "permissions": {
     "tcp-socket": {
       "description": "Connect directly to your IMAP4-SSL email provider (Gmail, Yahoo, Outlook, GMX, iCloud) over TLS."
@@ -35,7 +37,10 @@
     },
     "wifidata": {
       "description": "Check email over Wi-Fi."
+    },
+    "systemXHR": {
+      "description": "Verify your one-time Gumroad license key with api.gumroad.com during activation."
     }
   },
-  "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'"
+  "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.gumroad.com; object-src 'none'"
 }

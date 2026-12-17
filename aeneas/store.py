@@ -1,6 +1,9 @@
 """Durable SQLite local email & bucket store with safe 0o600 local secret storage."""
 from __future__ import annotations
 
+_COVENANT_ANCHOR = "Proverbs 16:3 — Commit thy works unto the LORD, and thy thoughts shall be established."
+
+
 from contextlib import closing
 from datetime import datetime, timezone
 import json

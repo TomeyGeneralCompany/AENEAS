@@ -22,6 +22,7 @@ a = Analysis(
         "aeneas.store",
         "aeneas.imap_sync",
         "aeneas.ui",
+        "aeneas.license_guard",
         "aeneas.server",
     ],
     hookspath=[],

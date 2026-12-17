@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+_COVENANT_ANCHOR = "1 Corinthians 14:40 — Let all things be done decently and in order."
+
+
 AENEAS_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
@@ -148,6 +151,7 @@ AENEAS_HTML = r"""<!doctype html>
       <nav class="topnav">
         <button type="button" class="nav-item active" data-tab="dashboard">Dashboard</button>
         <button type="button" class="nav-item" data-tab="connect">Connect Email</button>
+        <button type="button" class="nav-item" data-tab="license">License</button>
         <button type="button" class="nav-item" data-tab="settings">Settings</button>
       </nav>
     </header>
@@ -314,6 +318,37 @@ AENEAS_HTML = r"""<!doctype html>
       </div>
     </section>
 
+    <!-- LICENSE & HARDWARE BINDING TAB (Also shown automatically as Lock Screen when unactivated) -->
+    <section id="tab-license" class="card wiz hidden">
+      <div class="card-row" style="margin-bottom:8px;">
+        <h2 class="card-title" id="lic-heading">AENEAS LICENSE &amp; HARDWARE LOCK</h2>
+        <span style="font-weight:800; font-size:13px;" id="lic-badge">LOCKED</span>
+      </div>
+      <p style="margin:0 0 12px; font-size:14px; opacity:.95;" id="lic-reason">Activate AENEAS with your Gumroad license key (verified once online, then hardware-bound to run offline forever).</p>
+
+      <div class="inner-box" style="margin-bottom:14px;">
+        <div style="font-size:12px; font-weight:700; opacity:.9;">THIS COMPUTER&rsquo;S HARDWARE FINGERPRINT (MACHINE ID)</div>
+        <div class="card-row" style="margin-top:6px;">
+          <code style="font-size:18px; font-weight:800; letter-spacing:.04em; user-select:all;" id="lic-mid">AEN-HW-...</code>
+          <span style="font-size:12px; font-weight:700;" id="lic-seal">Integrity Seal: Verified</span>
+        </div>
+        <div style="font-size:13px; margin-top:8px; opacity:.92;" id="lic-owner"></div>
+      </div>
+
+      <div class="inner-box" style="margin-bottom:14px;">
+        <label style="display:block; font-weight:800; margin-bottom:6px;">Paste Gumroad License Key (or offline AEN1 key)</label>
+        <input type="text" id="inp-lic-key" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX or AEN1..." autocomplete="off" spellcheck="false" />
+        <div class="card-row" style="margin-top:10px;">
+          <a id="lic-buy-link" href="https://tomeygeneral.gumroad.com" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Purchase Official License</a>
+          <button type="button" class="btn btn-red" id="btn-activate-lic">Verify &amp; Activate License</button>
+        </div>
+      </div>
+
+      <div style="font-size:12px; opacity:.9;">
+        Need a hardware transfer or help? Email <strong id="lic-support">tomeygeneral@gmail.com</strong> with your Machine ID above.
+      </div>
+    </section>
+
     <!-- SETTINGS TAB (rules.json) -->
     <section id="tab-settings" class="card wiz hidden">
       <div class="card-row" style="margin-bottom:12px;">
@@ -375,7 +410,8 @@ AENEAS_HTML = r"""<!doctype html>
 
     function setTab(tab) {
       activeTab = tab;
-      ["dashboard", "connect", "settings"].forEach((t) => {
+      if (state?.license && !state.license.ok && tab !== "license") { tab = "license"; }
+      ["dashboard", "connect", "license", "settings"].forEach((t) => {
         $("tab-" + t).classList.toggle("hidden", t !== tab);
       });
       document.querySelectorAll(".nav-item").forEach((b) => {
@@ -485,8 +521,8 @@ AENEAS_HTML = r"""<!doctype html>
       const totalMsgs = dash.total_messages || 0;
       const sorted = Math.max(0, totalMsgs - unmatched.length);
 
-      $("hero-status").textContent = s.imap_username
-        ? (s.imap_username + " — " + totalUnread + " unread email" + (totalUnread === 1 ? "" : "s"))
+      $("hero-status").textContent = (s.imap_user || s.imap_username)
+        ? ((s.imap_user || s.imap_username) + " — " + totalUnread + " unread email" + (totalUnread === 1 ? "" : "s"))
         : ("AENEAS ready — " + totalUnread + " unread across " + buckets.length + " buckets");
       $("hero-sync").textContent = state.sync_state?.last_sync_at
         ? ("Last checked: " + state.sync_state.last_sync_at)
@@ -602,7 +638,16 @@ AENEAS_HTML = r"""<!doctype html>
       state = await api("/api/state?q=" + q + "&unread=" + (unreadOnly ? "1" : "0"));
       const s = state.settings || {};
       selectedProvider = s.provider || "gmail";
-      $("inp-email").value = s.imap_username || "";
+      $("inp-email").value = s.imap_user || (s.imap_user || s.imap_username) || "";
+      const lic = state.license || {};
+      $("lic-mid").textContent = lic.machine_id || "AEN-HW-UNKNOWN";
+      $("lic-badge").textContent = lic.ok ? "ACTIVE & HARDWARE-LOCKED" : ("LOCKED (" + (lic.code || "ERR-NO-LICENSE") + ")");
+      $("lic-reason").textContent = lic.reason || "";
+      $("lic-seal").textContent = lic.covenant_ok ? ("Integrity Seal: Verified (" + (lic.covenant_digest || "") + "...)") : "INTEGRITY SEAL BROKEN";
+      $("lic-buy-link").href = (lic.purchase_url && lic.purchase_url.startsWith("https://")) ? lic.purchase_url : "https://tomeygeneral.gumroad.com";
+      $("lic-support").textContent = lic.support_email || "tomeygeneral@gmail.com";
+      const lp = lic.license || {};
+      $("lic-owner").textContent = lic.ok && lp.licensee ? ("Licensed to: " + lp.licensee + (lp.order_id ? (" • Order #" + lp.order_id) : "")) : "";
       $("inp-host").value = s.imap_host || (getPreset(selectedProvider)?.imap_host || "");
       $("inp-port").value = s.imap_port || 993;
       $("inp-folder").value = s.imap_folder || "INBOX";
@@ -612,7 +657,11 @@ AENEAS_HTML = r"""<!doctype html>
       renderPresetGuide();
       renderDashboard();
 
-      if (!autoWizDone && (!s.imap_username || !s.has_password)) {
+      if (state.license && !state.license.ok) {
+        setTab("license");
+        return;
+      }
+      if (!autoWizDone && (!(s.imap_user || (s.imap_user || s.imap_username)) || !s.has_password)) {
         autoWizDone = true;
         setTab("connect");
         setWizStep(1);
@@ -699,7 +748,7 @@ AENEAS_HTML = r"""<!doctype html>
           imap_host: $("inp-host").value.trim(),
           imap_port: Number($("inp-port").value) || 993,
           imap_folder: $("inp-folder").value.trim() || "INBOX",
-          imap_username: $("inp-email").value.trim(),
+          imap_user: $("inp-email").value.trim(),
           app_password: $("inp-pass").value.trim(),
         };
         await api("/api/settings", { method: "POST", body: JSON.stringify(payload) });
@@ -731,6 +780,16 @@ AENEAS_HTML = r"""<!doctype html>
       openMsg.is_read = next;
       $("rd-toggle").textContent = next ? "Mark Unread" : "Mark Read";
       await refreshState();
+    };
+
+    $("btn-activate-lic").onclick = async () => {
+      try {
+        const res = await api("/api/license/activate", { method: "POST", body: JSON.stringify({ license_key: $("inp-lic-key").value.trim() }) });
+        $("inp-lic-key").value = "";
+        await refreshState();
+        setTab("dashboard");
+        showBanner(res.reason || "License activated!");
+      } catch (err) { showBanner(err.message); }
     };
 
     refreshState().catch((e) => showBanner(e.message));

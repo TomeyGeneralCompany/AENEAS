@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+_COVENANT_ANCHOR = "Proverbs 3:5 — Trust in the LORD with all thine heart; and lean not unto thine own understanding."
+
+
 from dataclasses import asdict, dataclass
 
 

@@ -1,6 +1,9 @@
 """Localhost-only HTTP server and REST API for AENEAS."""
 from __future__ import annotations
 
+_COVENANT_ANCHOR = "Psalm 127:1 — Except the LORD build the house, they labour in vain that build it."
+
+
 import argparse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,6 +16,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from . import __version__
 from .imap_sync import sync_mailbox_once, test_imap_connection
+from .license_guard import check_runtime_guard, verify_and_activate_key
 from .presets import list_presets
 from .rules import BucketRule, load_rules, save_rules
 from .store import MailStore
@@ -31,14 +35,30 @@ class ReuseThreadingHTTPServer(ThreadingHTTPServer):
 
 
 class AeneasApp:
-    def __init__(self, data_dir: Path | str | None = None, *, imap_factory=None):
+    def __init__(self, data_dir: Path | str | None = None, *, imap_factory=None, gumroad_post_fn=None, bypass_license: bool = False):
         self.store = MailStore(data_dir)
         self.imap_factory = imap_factory
+        self.gumroad_post_fn = gumroad_post_fn
+        self.bypass_license = bypass_license
+        self.license_path = self.store.data_dir / 'license.key'
         self.lock = threading.RLock()
         self.sync_lock = threading.Lock()
         self.rules: list[BucketRule] = load_rules(self.store.rules_path)
         self._stop_event = threading.Event()
         self._poller_thread: threading.Thread | None = None
+
+    def license_status(self) -> dict:
+        if self.bypass_license:
+            st = check_runtime_guard(self.license_path)
+            st["ok"] = True
+            st["code"] = "OK"
+            st["reason"] = "License active."
+            return st
+        return check_runtime_guard(self.license_path)
+
+    def activate_license(self, raw_key: str) -> dict:
+        with self.lock:
+            return verify_and_activate_key(raw_key, self.license_path, post_fn=self.gumroad_post_fn)
 
     def reload_rules(self) -> list[BucketRule]:
         with self.lock:
@@ -110,7 +130,7 @@ class AeneasApp:
             while not self._stop_event.is_set():
                 cfg = self.store.get_settings()
                 interval = max(30, int(cfg.get("poll_interval_sec", 300)))
-                if cfg.get("auto_poll") and cfg.get("imap_user") and cfg.get("has_password"):
+                if self.license_status().get("ok") and cfg.get("auto_poll") and cfg.get("imap_user") and cfg.get("has_password"):
                     try:
                         res = self.sync_now()
                         if res.get("imported"):
@@ -205,6 +225,9 @@ def make_handler(app: AeneasApp):
                 self._send_json(HTTPStatus.OK, {"ok": True, "app": "aeneas", "version": __version__})
                 return
 
+            if path == "/api/license":
+                self._send_json(HTTPStatus.OK, app.license_status())
+                return
             if path == "/api/state":
                 q = (qs.get("q") or [""])[0]
                 unread_only = (qs.get("unread") or ["0"])[0] == "1"
@@ -223,6 +246,7 @@ def make_handler(app: AeneasApp):
                         "rules_path": str(app.store.rules_path),
                         "dashboard": dash,
                         "sync_state": sync_state,
+                        "license": app.license_status(),
                     },
                 )
                 return
@@ -245,6 +269,21 @@ def make_handler(app: AeneasApp):
                 return
             path = urlparse(self.path).path
             try:
+                if path == "/api/license/activate":
+                    body = self._read_json_body()
+                    res = app.activate_license(str(body.get("license_key") or ""))
+                    self._send_json(HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST, res)
+                    return
+                guard = app.license_status()
+                if not guard.get("ok"):
+                    try:
+                        clen = int(self.headers.get("Content-Length") or "0")
+                        if 0 < clen <= MAX_JSON_BODY:
+                            self.rfile.read(clen)
+                    except Exception:
+                        pass
+                    self._send_json(HTTPStatus.PAYMENT_REQUIRED, {"ok": False, "license_locked": True, "code": guard.get("code"), "error": guard.get("reason")})
+                    return
                 if path == "/api/sync":
                     self._read_json_body()
                     res = app.sync_now()
@@ -259,6 +298,8 @@ def make_handler(app: AeneasApp):
 
                 if path == "/api/settings":
                     body = self._read_json_body()
+                    if "imap_username" in body and not body.get("imap_user"):
+                        body["imap_user"] = body["imap_username"]
                     saved = app.store.save_settings(body)
                     self._send_json(HTTPStatus.OK, {"ok": True, "settings": saved})
                     return
@@ -309,6 +350,16 @@ def make_handler(app: AeneasApp):
             if not self._verify_local_origin():
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": "Cross-origin write blocked."})
                 return
+            guard = app.license_status()
+            if not guard.get("ok"):
+                try:
+                    clen = int(self.headers.get("Content-Length") or "0")
+                    if 0 < clen <= MAX_JSON_BODY:
+                        self.rfile.read(clen)
+                except Exception:
+                    pass
+                self._send_json(HTTPStatus.PAYMENT_REQUIRED, {"ok": False, "license_locked": True, "code": guard.get("code"), "error": guard.get("reason")})
+                return
             path = urlparse(self.path).path
             try:
                 if path == "/api/rules/bulk":
@@ -336,6 +387,10 @@ def make_handler(app: AeneasApp):
         def do_DELETE(self):
             if not self._verify_local_origin():
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": "Cross-origin write blocked."})
+                return
+            guard = app.license_status()
+            if not guard.get("ok"):
+                self._send_json(HTTPStatus.PAYMENT_REQUIRED, {"ok": False, "license_locked": True, "code": guard.get("code"), "error": guard.get("reason")})
                 return
             path = urlparse(self.path).path
             if path.startswith("/api/rules/"):

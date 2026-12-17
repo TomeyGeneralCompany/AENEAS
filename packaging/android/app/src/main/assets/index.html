@@ -62,11 +62,35 @@
   <nav class="tabs">
     <button type="button" class="tab active" id="tab-inbox">My Inbox</button>
     <button type="button" class="tab" id="tab-setup">Connect Email</button>
+    <button type="button" class="tab" id="tab-license">License</button>
   </nav>
 
   <div class="banner" id="banner"></div>
 
   <main class="wrap">
+    <!-- Gumroad License Activation -->
+    <section id="view-license" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <h2 style="margin:0; font-size:18px;">AENEAS License Lock</h2>
+          <span class="badge" id="lic-badge">LOCKED</span>
+        </div>
+        <div id="lic-reason" style="font-size:14px; margin-bottom:10px; opacity:.95;">Enter your Gumroad license key to unlock AENEAS on this device.</div>
+        <div style="background:rgba(0,0,0,.18); border:1px solid rgba(255,255,255,.35); border-radius:7px; padding:10px; margin-bottom:12px;">
+          <div style="font-size:11px; font-weight:800; letter-spacing:.04em; opacity:.85;">DEVICE MACHINE ID</div>
+          <div id="lic-machine-id" style="font-family:monospace; font-size:14px; font-weight:800; margin-top:3px;">AEN-HW-....</div>
+          <div id="lic-owner" style="font-size:12px; opacity:.9; margin-top:4px;"></div>
+        </div>
+        <label for="inp-license-key">Gumroad License Key</label>
+        <input type="text" id="inp-license-key" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" autocomplete="off" />
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button type="button" class="btn btn-crimson" id="btn-activate-license">Verify &amp; Activate</button>
+          <button type="button" class="btn btn-ghost" id="btn-buy-license">Purchase License</button>
+        </div>
+        <div style="font-size:12px; opacity:.9; margin-top:10px;">One-time online Gumroad check locks your receipt to this Android device so AENEAS works offline forever.</div>
+      </div>
+    </section>
+
     <!-- 3-Step Guided Setup -->
     <section id="view-setup" class="hidden">
       <div class="card" id="step-1">
@@ -179,10 +203,23 @@
     }
 
     function setTab(name) {
-      $("view-inbox").classList.toggle("hidden", name !== "inbox");
-      $("view-setup").classList.toggle("hidden", name !== "setup");
-      $("tab-inbox").classList.toggle("active", name === "inbox");
-      $("tab-setup").classList.toggle("active", name === "setup");
+      const unlocked = Boolean(state && state.license && state.license.ok);
+      const target = unlocked ? name : "license";
+      $("view-inbox").classList.toggle("hidden", target !== "inbox");
+      $("view-setup").classList.toggle("hidden", target !== "setup");
+      $("view-license").classList.toggle("hidden", target !== "license");
+      $("tab-inbox").classList.toggle("active", target === "inbox");
+      $("tab-setup").classList.toggle("active", target === "setup");
+      $("tab-license").classList.toggle("active", target === "license");
+    }
+    function renderLicense() {
+      const lic = (state && state.license) || {};
+      $("lic-machine-id").textContent = lic.machine_id || "Unavailable";
+      $("lic-badge").textContent = lic.ok ? "ACTIVATED" : "LOCKED";
+      $("lic-badge").className = "badge" + (lic.ok ? " zero" : "");
+      $("lic-reason").textContent = lic.reason || (lic.ok ? "Activated on this device." : "Enter your Gumroad license key.");
+      $("lic-owner").textContent = lic.ok && lic.licensee ? ("Licensed to: " + lic.licensee) : ("One-time license: " + (lic.license_price || "$40"));
+      $("btn-buy-license").onclick = () => window.AeneasAndroid.openExternalUrl(lic.purchase_url || "https://tomeygeneral.gumroad.com");
     }
 
     function setStep(n) {
@@ -283,9 +320,12 @@
       $("inp-host").value = s.imap_host || "imap.gmail.com";
       $("inp-port").value = s.imap_port || 993;
       $("inp-folder").value = s.imap_folder || "INBOX";
+      renderLicense();
       renderProviders();
       renderBuckets();
-      if (!autoWizardDone && (!s.imap_username || !s.has_password)) {
+      if (!state.license || !state.license.ok) {
+        setTab("license");
+      } else if (!autoWizardDone && (!s.imap_username || !s.has_password)) {
         autoWizardDone = true;
         setTab("setup");
         setStep(1);
@@ -294,6 +334,16 @@
 
     $("tab-inbox").onclick = () => setTab("inbox");
     $("tab-setup").onclick = () => { setTab("setup"); setStep(1); };
+    $("tab-license").onclick = () => setTab("license");
+    $("btn-activate-license").onclick = async () => {
+      const key = ($("inp-license-key").value || "").trim();
+      const res = await callNative("activateLicense", { license_key: key });
+      if (!res.ok) { banner(res.error || "License verification failed.", "err"); return; }
+      $("inp-license-key").value = "";
+      await loadState();
+      setTab("inbox");
+      banner("AENEAS unlocked! Your license is saved to this device.");
+    };
     $("to-step-2").onclick = () => setStep(2);
     $("back-1").onclick = () => setStep(1);
     $("to-step-3").onclick = () => setStep(3);

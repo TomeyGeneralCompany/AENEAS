@@ -13,6 +13,9 @@ Each rule defines a user-created keyword bucket stored in `rules.json`:
 """
 from __future__ import annotations
 
+_COVENANT_ANCHOR = "Psalm 119:105 — Thy word is a lamp unto my feet, and a light unto my path."
+
+
 from dataclasses import asdict, dataclass, field
 import json
 import os

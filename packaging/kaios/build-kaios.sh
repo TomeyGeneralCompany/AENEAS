@@ -15,6 +15,7 @@ common_files = [
     "app.js",
     "rules-engine.js",
     "imap-client.js",
+    "license-guard.js",
     "icons/icon_56.png",
     "icons/icon_112.png",
     "icons/icon_128.png",

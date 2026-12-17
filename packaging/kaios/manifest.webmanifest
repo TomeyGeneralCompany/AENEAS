@@ -1,16 +1,32 @@
 {
   "name": "AENEAS",
   "short_name": "AENEAS",
-  "description": "Automated Email Navigation, Extraction And Sorting — simple, private IMAP inbox organizer with keyword buckets.",
+  "description": "Automated Email Navigation, Extraction And Sorting \u2014 simple, private IMAP inbox organizer with keyword buckets.",
   "start_url": "/index.html",
   "display": "standalone",
   "theme_color": "#c9031e",
   "background_color": "#ffffff",
   "icons": [
-    { "src": "/icons/icon_56.png", "sizes": "56x56", "type": "image/png" },
-    { "src": "/icons/icon_112.png", "sizes": "112x112", "type": "image/png" },
-    { "src": "/icons/icon_128.png", "sizes": "128x128", "type": "image/png" },
-    { "src": "/icons/icon_512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "/icons/icon_56.png",
+      "sizes": "56x56",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon_112.png",
+      "sizes": "112x112",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon_128.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ],
   "b2g_features": {
     "version": "1.0.0",
@@ -23,6 +39,9 @@
     "permissions": {
       "tcp-socket": {
         "description": "Connect directly to your IMAP4-SSL email provider over TLS."
+      },
+      "systemXHR": {
+        "description": "Verify your one-time Gumroad license key with api.gumroad.com during activation."
       }
     }
   }

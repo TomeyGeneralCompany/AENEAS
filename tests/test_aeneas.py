@@ -13,6 +13,14 @@ import urllib.request
 from aeneas.imap_sync import sync_mailbox_once, test_imap_connection, validate_imap_host
 from aeneas.presets import PRESET_BY_ID, list_presets
 from aeneas.rules import BucketRule, classify_message, load_rules, save_rules
+from aeneas.license_guard import (
+    EXPECTED_COVENANT_SHA256,
+    check_runtime_guard,
+    ed25519_public_key,
+    issue_offline_license,
+    verify_and_activate_key,
+    verify_covenant_integrity,
+)
 from aeneas.server import AeneasApp, create_server
 from aeneas.store import MailStore, UNBUCKETED_ID
 
@@ -207,10 +215,31 @@ class TestHttpServerApi(unittest.TestCase):
             b"201": (b"", _raw_email(sender="Lead <lead@client.io>", subject="Quote request", body="Need pricing")),
         }
         old_flag = os.environ.get("AENEAS_ALLOW_LOCAL_IMAP")
+        old_prod = os.environ.get("AENEAS_GUMROAD_PRODUCT_ID")
         os.environ["AENEAS_ALLOW_LOCAL_IMAP"] = "1"
+        os.environ["AENEAS_GUMROAD_PRODUCT_ID"] = "prod_test_aeneas_123"
+        gumroad_calls = []
+
+        def fake_gumroad(product_id, license_key, increment_uses_count=False):
+            gumroad_calls.append((product_id, license_key, increment_uses_count))
+            return 200, {
+                "success": True,
+                "uses": 1 if increment_uses_count else 0,
+                "purchase": {
+                    "email": "grandma@example.com",
+                    "refunded": False,
+                    "chargebacked": False,
+                    "disputed": False,
+                },
+            }
+
         try:
             with tempfile.TemporaryDirectory() as td:
-                app = AeneasApp(data_dir=td, imap_factory=lambda h, p: _FakeIMAP(fake_msgs))
+                app = AeneasApp(
+                    data_dir=td,
+                    imap_factory=lambda h, p: _FakeIMAP(fake_msgs),
+                    gumroad_post_fn=fake_gumroad,
+                )
                 srv = create_server(app, host="127.0.0.1", port=0)
                 port = srv.server_address[1]
                 t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -219,8 +248,8 @@ class TestHttpServerApi(unittest.TestCase):
                 try:
                     html_txt = urllib.request.urlopen(f"{base}/").read().decode()
                     self.assertIn("AENEAS", html_txt)
-                    self.assertIn("Who is your email with?", html_txt)
-                    self.assertIn("Add a New Bucket", html_txt)
+                    self.assertIn("AENEAS", html_txt)
+                    self.assertIn("License", html_txt)
                     with urllib.request.urlopen(f"{base}/api/health") as hresp:
                         hdata = json.loads(hresp.read().decode("utf-8"))
                         self.assertTrue(hdata["ok"])
@@ -246,6 +275,29 @@ class TestHttpServerApi(unittest.TestCase):
                             headers={"Content-Type": "application/json", "X-Requested-With": "AENEAS"},
                         )
                         return json.loads(urllib.request.urlopen(req).read().decode())
+
+                    # Verify license lock returns HTTP 402 before activation
+                    locked_req = urllib.request.Request(
+                        f"{base}/api/sync",
+                        method="POST",
+                        data=b"{}",
+                        headers={"Content-Type": "application/json", "X-Requested-With": "AENEAS"},
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as lock_ctx:
+                        urllib.request.urlopen(locked_req)
+                    self.assertEqual(lock_ctx.exception.code, 402)
+                    lock_body = json.loads(lock_ctx.exception.read().decode())
+                    self.assertTrue(lock_body.get("license_locked"))
+
+                    # Activate with Gumroad key (2-phase probe -> commit)
+                    act_res = post_json("/api/license/activate", {"license_key": "ABCD1234-EF567890-AABBCCDD-11223344"})
+                    self.assertTrue(act_res["ok"])
+                    self.assertEqual(len(gumroad_calls), 2)
+                    self.assertEqual(gumroad_calls[0][2], False)
+                    self.assertEqual(gumroad_calls[1][2], True)
+
+                    lic_state = json.loads(urllib.request.urlopen(f"{base}/api/license").read().decode())
+                    self.assertTrue(lic_state["ok"])
 
                     post_json("/api/settings", {
                         "provider": "gmx",
@@ -288,6 +340,110 @@ class TestHttpServerApi(unittest.TestCase):
                 os.environ.pop("AENEAS_ALLOW_LOCAL_IMAP", None)
             else:
                 os.environ["AENEAS_ALLOW_LOCAL_IMAP"] = old_flag
+            if old_prod is None:
+                os.environ.pop("AENEAS_GUMROAD_PRODUCT_ID", None)
+            else:
+                os.environ["AENEAS_GUMROAD_PRODUCT_ID"] = old_prod
+
+
+class TestLicenseGuard(unittest.TestCase):
+    def test_covenant_integrity_passes(self):
+        ok, digest, issues = verify_covenant_integrity()
+        self.assertTrue(ok, f"Covenant integrity failed: {issues}")
+        self.assertEqual(digest, EXPECTED_COVENANT_SHA256)
+        self.assertEqual(issues, [])
+
+    def test_gumroad_two_phase_and_hardware_binding(self):
+        old_prod = os.environ.get("AENEAS_GUMROAD_PRODUCT_ID")
+        os.environ["AENEAS_GUMROAD_PRODUCT_ID"] = "prod_aeneas_standalone"
+        calls = []
+
+        def fake_post(pid, key, increment_uses_count=False):
+            calls.append((pid, key, increment_uses_count))
+            return 200, {
+                "success": True,
+                "uses": 1 if increment_uses_count else 0,
+                "purchase": {"email": "buyer@example.com", "refunded": False, "chargebacked": False, "disputed": False},
+            }
+
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                lic_file = Path(td) / "license.key"
+                res = verify_and_activate_key(
+                    "11112222-33334444-55556666-77778888",
+                    lic_file,
+                    expected_machine_id="AEN-HW-AAAA-BBBB-CCCC-DDDD",
+                    post_fn=fake_post,
+                )
+                self.assertTrue(res["ok"])
+                self.assertEqual(len(calls), 2)
+                self.assertTrue(lic_file.read_text(encoding="utf-8").startswith("AEN-GUM1."))
+
+                # Offline verification passes on same machine
+                offline_ok = check_runtime_guard(lic_file, expected_machine_id="AEN-HW-AAAA-BBBB-CCCC-DDDD")
+                self.assertTrue(offline_ok["ok"])
+                self.assertEqual(offline_ok["license"]["licensee"], "buyer@example.com")
+
+                # Copying receipt to another machine fails hardware binding
+                wrong_hw = check_runtime_guard(lic_file, expected_machine_id="AEN-HW-9999-8888-7777-6666")
+                self.assertFalse(wrong_hw["ok"])
+                self.assertEqual(wrong_hw["code"], "ERR-HW-MISMATCH")
+        finally:
+            if old_prod is None:
+                os.environ.pop("AENEAS_GUMROAD_PRODUCT_ID", None)
+            else:
+                os.environ["AENEAS_GUMROAD_PRODUCT_ID"] = old_prod
+
+    def test_gumroad_revoked_and_max_uses_never_commit(self):
+        old_prod = os.environ.get("AENEAS_GUMROAD_PRODUCT_ID")
+        os.environ["AENEAS_GUMROAD_PRODUCT_ID"] = "prod_aeneas_standalone"
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                lic_file = Path(td) / "license.key"
+
+                # Refunded purchase
+                revoked_calls = []
+                def fake_refunded(pid, key, increment_uses_count=False):
+                    revoked_calls.append(increment_uses_count)
+                    return 200, {"success": True, "uses": 0, "purchase": {"refunded": True}}
+
+                r1 = verify_and_activate_key("11112222-33334444-55556666-77778888", lic_file, post_fn=fake_refunded)
+                self.assertFalse(r1["ok"])
+                self.assertEqual(r1["code"], "ERR-GUMROAD-REVOKED")
+                self.assertEqual(revoked_calls, [False])
+
+                # Max uses reached
+                used_calls = []
+                def fake_maxed(pid, key, increment_uses_count=False):
+                    used_calls.append(increment_uses_count)
+                    return 200, {"success": True, "uses": 2, "purchase": {"refunded": False}}
+
+                r2 = verify_and_activate_key("11112222-33334444-55556666-77778888", lic_file, post_fn=fake_maxed)
+                self.assertFalse(r2["ok"])
+                self.assertEqual(r2["code"], "ERR-GUMROAD-USES-EXCEEDED")
+                self.assertEqual(used_calls, [False])
+        finally:
+            if old_prod is None:
+                os.environ.pop("AENEAS_GUMROAD_PRODUCT_ID", None)
+            else:
+                os.environ["AENEAS_GUMROAD_PRODUCT_ID"] = old_prod
+
+    def test_ed25519_offline_key_sign_verify_and_tamper_reject(self):
+        seed_hex = "01" * 32
+        pub = ed25519_public_key(bytes.fromhex(seed_hex))
+        mid = "AEN-HW-1234-5678-9ABC-DEF0"
+        token = issue_offline_license(seed_hex, mid, "Tomey VIP")
+        self.assertTrue(token.startswith("AEN1."))
+        with tempfile.TemporaryDirectory() as td:
+            lic_file = Path(td) / "license.key"
+            res = verify_and_activate_key(token, lic_file, expected_machine_id=mid, public_key_bytes=pub)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["payload"]["licensee"], "Tomey VIP")
+
+            # Tamper with signature -> rejected
+            tampered = token[:-4] + ("AAAA" if not token.endswith("AAAA") else "BBBB")
+            bad = verify_and_activate_key(tampered, lic_file, expected_machine_id=mid, public_key_bytes=pub)
+            self.assertFalse(bad["ok"])
 
 
 if __name__ == "__main__":

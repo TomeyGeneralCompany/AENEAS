@@ -5,6 +5,9 @@ Provides generic MIME decoding,
 """
 from __future__ import annotations
 
+_COVENANT_ANCHOR = "Isaiah 40:31 — But they that wait upon the LORD shall renew their strength."
+
+
 from datetime import timezone
 import email
 from email.header import decode_header, make_header

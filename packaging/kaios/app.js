@@ -26,7 +26,8 @@
   var cfg = loadJson(CFG_KEY, { provider: "gmail", host: "imap.gmail.com", port: 993, folder: "INBOX", username: "", password: "" });
   var messages = loadJson(MSGS_KEY, []);
 
-  var view = cfg.username && cfg.password ? "buckets" : "pick_provider";
+  var licStatus = AeneasLicense.getStatus();
+  var view = !licStatus.ok ? "license" : (cfg.username && cfg.password ? "buckets" : "pick_provider");
   var activeBucketId = null;
   var activeMessage = null;
   var focusIdx = 0;
@@ -75,7 +76,21 @@
     focusables = [];
     focusIdx = 0;
 
-    if (view === "pick_provider") {
+    if (view === "license") {
+      licStatus = AeneasLicense.getStatus();
+      hdrTitle.textContent = "AENEAS License";
+      setSoftkeys(licStatus.ok ? "Inbox" : "", "ACTIVATE", "");
+      var info = document.createElement("div");
+      info.className = "guide";
+      info.textContent = (licStatus.ok ? ("ACTIVATED (" + licStatus.licensee + ")") : ("LOCKED: " + licStatus.reason)) +
+        "\nDevice ID: " + licStatus.machine_id +
+        "\nBuy key: " + licStatus.purchase_url;
+      screen.appendChild(info);
+      var lbk = document.createElement("label"); lbk.textContent = "Gumroad License Key";
+      var inpk = document.createElement("input"); inpk.id = "k-license"; inpk.type = "text"; inpk.placeholder = "XXXXXXXX-XXXXXXXX-...";
+      screen.appendChild(lbk); screen.appendChild(inpk);
+      focusables.push(inpk);
+    } else if (view === "pick_provider") {
       hdrTitle.textContent = "1. Pick Email";
       setSoftkeys("Inbox", "SELECT", "");
       AeneasEngine.PRESETS.forEach(function (p) {
@@ -177,6 +192,7 @@
   }
 
   function doSync() {
+    if (!AeneasLicense.getStatus().ok) { view = "license"; setStatus("Activate AENEAS license first."); render(); return; }
     if (!cfg.username || !cfg.password) {
       setStatus("Connect email first (Setup).");
       return;
@@ -210,6 +226,22 @@
         e.preventDefault();
       }
     } else if (e.key === "Enter") {
+      if (view === "license") {
+        var keyVal = (document.getElementById("k-license").value || "").trim();
+        setStatus("Verifying key with Gumroad...");
+        AeneasLicense.activateKey(keyVal, function (res) {
+          licStatus = res;
+          if (!res.ok) {
+            setStatus(res.reason || "Invalid license key.");
+            render();
+            return;
+          }
+          setStatus("Unlocked! License bound to this phone.");
+          view = cfg.username && cfg.password ? "buckets" : "pick_provider";
+          render();
+        });
+        return;
+      }
       if (view === "guide") { view = "login"; render(); return; }
       if (view === "login") {
         cfg.username = (document.getElementById("k-email").value || "").trim();
@@ -260,7 +292,8 @@
         }
       }
     } else if (e.key === "SoftLeft" || e.key === "Escape") {
-      if (view === "buckets") { view = "pick_provider"; render(); }
+      if (view === "license") { if (AeneasLicense.getStatus().ok) { view = "buckets"; render(); } }
+      else if (view === "buckets") { view = "pick_provider"; render(); }
       else if (view === "pick_provider") { view = "buckets"; render(); }
       else if (view === "guide") { view = "pick_provider"; render(); }
       else if (view === "login") { view = "guide"; render(); }
