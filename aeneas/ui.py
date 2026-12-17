@@ -33,9 +33,9 @@ AENEAS_HTML = r"""<!doctype html>
     /* Top Bar on Crimson */
     .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 4px 0; }
     .brand { display: flex; align-items: center; gap: 14px; border: 0; background: transparent; color: #fff; cursor: pointer; text-align: left; padding: 0; }
-    .brand img { width: 54px; height: 54px; border-radius: 50%; background: #fff; padding: 2px; object-fit: contain; }
-    .brand-name { font-size: 26px; font-weight: 800; line-height: 1; }
-    .brand-sub { font-size: 12px; font-weight: 600; opacity: .9; margin-top: 3px; }
+    .brand img { width: 96px; height: 96px; border-radius: 50%; background: #fff; padding: 4px; object-fit: contain; }
+    .brand-name { font-size: 34px; font-weight: 800; line-height: 1; }
+    .brand-sub { font-size: 14px; font-weight: 600; opacity: .9; margin-top: 3px; }
     .topnav { display: flex; flex-wrap: wrap; align-items: center; }
     .nav-item {
       border: 0; border-left: 1px solid var(--line); background: transparent; color: rgba(255,255,255,.88);
