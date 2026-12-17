@@ -1,26 +1,27 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller --onedir build spec for WALT Mail (Windows, macOS .app, Linux)."""
+"""PyInstaller --onedir build spec for AENEAS (Windows, macOS .app, Linux)."""
 
 from pathlib import Path
 import sys
 
 ROOT = Path(SPECPATH).parent
+ICON_ICO = str(ROOT / "aeneas" / "brand" / "aeneas.ico")
 
 a = Analysis(
-    [str(ROOT / "packaging" / "walt_mail_desktop.py")],
+    [str(ROOT / "packaging" / "aeneas_desktop.py")],
     pathex=[str(ROOT)],
     binaries=[],
     datas=[
-        (str(ROOT / "walt_mail" / "brand"), "walt_mail/brand"),
+        (str(ROOT / "aeneas" / "brand"), "aeneas/brand"),
     ],
     hiddenimports=[
-        "walt_mail",
-        "walt_mail.presets",
-        "walt_mail.rules",
-        "walt_mail.store",
-        "walt_mail.imap_sync",
-        "walt_mail.ui",
-        "walt_mail.server",
+        "aeneas",
+        "aeneas.presets",
+        "aeneas.rules",
+        "aeneas.store",
+        "aeneas.imap_sync",
+        "aeneas.ui",
+        "aeneas.server",
     ],
     hookspath=[],
     runtime_hooks=[],
@@ -35,7 +36,8 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="WALT-Mail",
+    name="AENEAS",
+    icon=ICON_ICO if sys.platform.startswith("win") else None,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -49,12 +51,12 @@ coll = COLLECT(
     a.datas,
     strip=False,
     upx=False,
-    name="WALT-Mail",
+    name="AENEAS",
 )
 
 if sys.platform == "darwin":
     app = BUNDLE(
         coll,
-        name="WALT Mail.app",
-        bundle_identifier="com.tomeygeneral.waltmail",
+        name="AENEAS.app",
+        bundle_identifier="com.tomeygeneral.aeneas",
     )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-platform self-contained WALT Mail desktop launcher (Windows, macOS, Linux, ChromeOS)."""
+"""Cross-platform self-contained AENEAS desktop launcher (Windows, macOS, Linux, ChromeOS)."""
 from __future__ import annotations
 
 import argparse
@@ -13,7 +13,7 @@ import time
 from urllib.request import urlopen
 import webbrowser
 
-# Ensure package root is importable from repo checkout, /opt/walt-mail (.deb), or PyInstaller bundle
+# Ensure package root is importable from repo checkout, /opt/aeneas (.deb), or PyInstaller bundle
 if getattr(sys, "frozen", False):
     candidates = [Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))]
 else:
@@ -25,17 +25,17 @@ for cand in candidates:
     if s not in sys.path:
         sys.path.insert(0, s)
 
-from walt_mail import __version__
-from walt_mail.server import DEFAULT_HOST, DEFAULT_PORT, WaltMailApp, create_server
+from aeneas import __version__
+from aeneas.server import DEFAULT_HOST, DEFAULT_PORT, AeneasApp, create_server
 
 
-def _is_walt_mail_running(port: int) -> bool:
-    """Return True if a WALT Mail desktop instance is already serving on localhost:port."""
+def _is_aeneas_running(port: int) -> bool:
+    """Return True if an AENEAS desktop instance is already serving on localhost:port."""
     try:
         with urlopen(f"http://{DEFAULT_HOST}:{port}/api/health", timeout=0.6) as resp:
             if resp.status == 200:
                 data = json.loads(resp.read().decode("utf-8"))
-                return data.get("app") == "walt_mail"
+                return data.get("app") == "aeneas"
     except Exception:
         return False
     return False
@@ -53,7 +53,7 @@ def _find_open_port(preferred: int = DEFAULT_PORT) -> int:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="WALT Mail Desktop Launcher")
+    parser = argparse.ArgumentParser(description="AENEAS Desktop Launcher")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--data-dir", default=None)
     parser.add_argument("--no-browser", action="store_true")
@@ -61,21 +61,21 @@ def main(argv=None) -> int:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-    # Single-instance guard: double-clicking the desktop icon again simply reopens the inbox
-    if _is_walt_mail_running(args.port):
+    # Single-instance guard: double-clicking the desktop icon again reopens your inbox immediately
+    if _is_aeneas_running(args.port):
         url = f"http://{DEFAULT_HOST}:{args.port}/"
         if not args.no_browser:
             try:
                 webbrowser.open(url)
             except Exception:
                 pass
-        print(f"WALT Mail is already running at {url}", flush=True)
+        print(f"AENEAS is already running at {url}", flush=True)
         return 0
 
     port = _find_open_port(args.port)
     url = f"http://{DEFAULT_HOST}:{port}/"
 
-    app = WaltMailApp(data_dir=args.data_dir)
+    app = AeneasApp(data_dir=args.data_dir)
     app.start_background_poller()
     server = create_server(app, host=DEFAULT_HOST, port=port)
 
@@ -89,7 +89,7 @@ def main(argv=None) -> int:
 
         threading.Thread(target=_open, daemon=True).start()
 
-    print(f"WALT Mail Desktop v{__version__} running at {url}", flush=True)
+    print(f"AENEAS Desktop v{__version__} running at {url}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

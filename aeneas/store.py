@@ -70,16 +70,16 @@ def utc_now() -> str:
 
 
 def default_data_dir() -> Path:
-    override = os.environ.get("WALT_MAIL_DATA_DIR", "").strip()
+    override = os.environ.get("AENEAS_DATA_DIR", "").strip()
     if override:
         return Path(override).expanduser().resolve()
     if os.name == "nt":
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-        return (base / "WALT-Mail").resolve()
+        return (base / "AENEAS").resolve()
     xdg = os.environ.get("XDG_DATA_HOME", "").strip()
     if xdg:
-        return (Path(xdg) / "walt-mail").resolve()
-    return (Path.home() / ".local" / "share" / "walt-mail").resolve()
+        return (Path(xdg) / "aeneas").resolve()
+    return (Path.home() / ".local" / "share" / "aeneas").resolve()
 
 
 def _chmod_600(path: Path) -> None:
@@ -94,7 +94,7 @@ class MailStore:
     def __init__(self, data_dir: Path | str | None = None):
         self.data_dir = Path(data_dir).expanduser().resolve() if data_dir else default_data_dir()
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.db_path = self.data_dir / "walt_mail.db"
+        self.db_path = self.data_dir / "aeneas.db"
         self.rules_path = self.data_dir / "rules.json"
         self.secret_path = self.data_dir / "mailbox.secret"
         self._init_db()
@@ -118,7 +118,7 @@ class MailStore:
             "imap_host": "imap.gmail.com",
             "imap_port": 993,
             "imap_folder": "INBOX",
-            "imap_user": os.environ.get("WALT_MAIL_USER", "").strip(),
+            "imap_user": os.environ.get("AENEAS_USER", "").strip(),
             "poll_interval_sec": 300,
             "max_fetch": 150,
             "auto_poll": True,
@@ -204,7 +204,7 @@ class MailStore:
         return self.get_settings()
 
     def get_app_password(self) -> str:
-        env_pw = os.environ.get("WALT_MAIL_APP_PASSWORD", "").replace(" ", "").strip()
+        env_pw = os.environ.get("AENEAS_APP_PASSWORD", "").replace(" ", "").strip()
         if env_pw:
             return env_pw
         if self.secret_path.is_file():

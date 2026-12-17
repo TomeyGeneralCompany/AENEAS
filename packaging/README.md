@@ -1,20 +1,20 @@
-# Packaging & Distribution Guide — WALT Mail
+# Packaging & Distribution Guide — AENEAS
 
-WALT Mail has **zero third-party Python runtime dependencies**, making standalone bundles small and fast to build.
+AENEAS has **zero third-party Python runtime dependencies**, making standalone bundles small and fast to build.
 
-## 1. Windows (`WALT-Mail-Windows-v1.0.0-Setup.exe`)
+## 1. Windows (`AENEAS-Windows-v1.0.0-Setup.exe`)
 
 ```powershell
 pip install pyinstaller
-pyinstaller --noconfirm packaging/walt-mail.spec
-iscc packaging/windows/walt-mail.iss
+pyinstaller --noconfirm packaging/aeneas.spec
+iscc packaging/windows/aeneas.iss
 ```
 
-## 2. macOS (`WALT-Mail.app` / `.dmg`)
+## 2. macOS (`AENEAS.app` / `.dmg`)
 
 ```bash
 pip install pyinstaller
-pyinstaller --noconfirm packaging/walt-mail.spec
+pyinstaller --noconfirm packaging/aeneas.spec
 ```
 
 ## 3. Linux / ChromeOS (`.deb`)

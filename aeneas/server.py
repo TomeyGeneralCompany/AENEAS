@@ -1,4 +1,4 @@
-"""Localhost-only HTTP server and REST API for WALT Mail."""
+"""Localhost-only HTTP server and REST API for AENEAS."""
 from __future__ import annotations
 
 import argparse
@@ -16,13 +16,13 @@ from .imap_sync import sync_mailbox_once, test_imap_connection
 from .presets import list_presets
 from .rules import BucketRule, load_rules, save_rules
 from .store import MailStore
-from .ui import WALT_MAIL_HTML
+from .ui import AENEAS_HTML
 
-log = logging.getLogger("walt_mail")
+log = logging.getLogger("aeneas")
 BRAND_DIR = Path(__file__).resolve().parent / "brand"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8780
-ALLOWED_BRAND_FILES = {"tomey.png", "tomey-seal.png", "walt.png"}
+ALLOWED_BRAND_FILES = {"tomey.png", "tomey-seal.png", "aeneas.png", "aeneas.ico"}
 
 
 class ReuseThreadingHTTPServer(ThreadingHTTPServer):
@@ -30,7 +30,7 @@ class ReuseThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
 
-class WaltMailApp:
+class AeneasApp:
     def __init__(self, data_dir: Path | str | None = None, *, imap_factory=None):
         self.store = MailStore(data_dir)
         self.imap_factory = imap_factory
@@ -119,14 +119,14 @@ class WaltMailApp:
                         log.exception("Background IMAP sync failed.")
                 self._stop_event.wait(interval)
 
-        self._poller_thread = threading.Thread(target=_loop, name="walt-mail-poller", daemon=True)
+        self._poller_thread = threading.Thread(target=_loop, name="aeneas-poller", daemon=True)
         self._poller_thread.start()
 
     def stop_background_poller(self) -> None:
         self._stop_event.set()
 
 
-def make_handler(app: WaltMailApp):
+def make_handler(app: AeneasApp):
     csp = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline'; "
@@ -137,7 +137,7 @@ def make_handler(app: WaltMailApp):
         "frame-ancestors 'none'"
     )
 
-    class WaltMailHandler(BaseHTTPRequestHandler):
+    class AeneasHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             return
 
@@ -181,8 +181,13 @@ def make_handler(app: WaltMailApp):
             path = parsed.path
             qs = parse_qs(parsed.query)
 
+            if path == "/favicon.ico":
+                ico = BRAND_DIR / "aeneas.ico"
+                if ico.is_file():
+                    self._send_bytes(HTTPStatus.OK, "image/x-icon", ico.read_bytes())
+                    return
             if path in ("/", "/index.html"):
-                self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", WALT_MAIL_HTML.encode("utf-8"))
+                self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", AENEAS_HTML.encode("utf-8"))
                 return
 
             if path.startswith("/brand/"):
@@ -190,13 +195,14 @@ def make_handler(app: WaltMailApp):
                 if fname in ALLOWED_BRAND_FILES:
                     asset = (BRAND_DIR / fname).resolve()
                     if asset.is_file() and str(asset).startswith(str(BRAND_DIR.resolve())):
-                        self._send_bytes(HTTPStatus.OK, "image/png", asset.read_bytes())
+                        ctype = "image/x-icon" if fname.endswith(".ico") else "image/png"
+                        self._send_bytes(HTTPStatus.OK, ctype, asset.read_bytes())
                         return
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Brand asset not found."})
                 return
 
             if path in ("/health", "/api/health"):
-                self._send_json(HTTPStatus.OK, {"ok": True, "app": "walt_mail", "version": __version__})
+                self._send_json(HTTPStatus.OK, {"ok": True, "app": "aeneas", "version": __version__})
                 return
 
             if path == "/api/state":
@@ -339,17 +345,17 @@ def make_handler(app: WaltMailApp):
                 return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found."})
 
-    return WaltMailHandler
+    return AeneasHandler
 
 
-def create_server(app: WaltMailApp, *, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> ReuseThreadingHTTPServer:
+def create_server(app: AeneasApp, *, host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> ReuseThreadingHTTPServer:
     return ReuseThreadingHTTPServer((host, int(port)), make_handler(app))
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        prog="walt_mail",
-        description="WALT Mail — Standalone local-first IMAP keyword-bucket email organizer.",
+        prog="aeneas",
+        description="AENEAS — Standalone local-first IMAP keyword-bucket email organizer.",
     )
     parser.add_argument("--host", default=DEFAULT_HOST, help="Bind address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Local HTTP port (default: 8780)")
@@ -358,11 +364,11 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    app = WaltMailApp(data_dir=args.data_dir)
+    app = AeneasApp(data_dir=args.data_dir)
     if not args.no_poll:
         app.start_background_poller()
     server = create_server(app, host=args.host, port=args.port)
-    print(f"WALT Mail v{__version__} running at http://{args.host}:{args.port} (data={app.store.data_dir})", flush=True)
+    print(f"AENEAS v{__version__} running at http://{args.host}:{args.port} (data={app.store.data_dir})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

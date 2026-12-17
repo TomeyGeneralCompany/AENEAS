@@ -36,7 +36,7 @@ PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
         username_hint="you@gmail.com",
         steps=(
             "Click the big red button below to open your Google App Passwords page (sign in to Google if it asks).",
-            "Type 'WALT Mail' in the box and click Create. Google will pop up a 16-letter code in a yellow box.",
+            "Type 'AENEAS' in the box and click Create. Google will pop up a 16-letter code in a yellow box.",
             "Copy that 16-letter code and paste it on the next screen. Spaces do not matter!",
         ),
         notes="If Google says App Passwords isn't available yet, turn on '2-Step Verification' in your Google Security settings first, then click the button again.",
@@ -53,7 +53,7 @@ PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
         username_hint="you@yahoo.com",
         steps=(
             "Click the big red button below to open your Yahoo Security page and sign in.",
-            "Click 'Generate app password', type 'WALT Mail', and click Generate.",
+            "Click 'Generate app password', type 'AENEAS', and click Generate.",
             "Copy the 16-letter code Yahoo gives you and paste it on the next screen.",
         ),
         notes="Works with @yahoo.com, @ymail.com, and @rocketmail.com email addresses.",
@@ -87,7 +87,7 @@ PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
         username_hint="you@gmx.com",
         steps=(
             "Sign in to GMX in your browser, open Settings -> POP3 & IMAP, check the box to allow email apps, and click Save.",
-            "If you use 2-step login on GMX, go to My Account -> Security -> Application-specific passwords and create one called 'WALT Mail'.",
+            "If you use 2-step login on GMX, go to My Account -> Security -> Application-specific passwords and create one called 'AENEAS'.",
             "Enter your full GMX email and password (or app password) on the next screen.",
         ),
         notes="For German/Austrian/Swiss accounts (gmx.de / gmx.at / gmx.ch), open Advanced Server Settings and use imap.gmx.net.",
@@ -104,7 +104,7 @@ PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
         username_hint="you@icloud.com",
         steps=(
             "Click the big red button below to sign in to your Apple Account.",
-            "Tap 'Sign-In and Security', then 'App-Specific Passwords', then click '+' and name it 'WALT Mail'.",
+            "Tap 'Sign-In and Security', then 'App-Specific Passwords', then click '+' and name it 'AENEAS'.",
             "Copy the 16-letter code Apple gives you and paste it on the next screen.",
         ),
         notes="Works with @icloud.com, @me.com, and @mac.com email addresses.",

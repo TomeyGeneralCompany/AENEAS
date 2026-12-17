@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "walt-mail"
+name = "aeneas"
 version = "1.0.0"
 description = "Standalone local-first IMAP keyword-bucket email organizer by Tomey General Company, LLC"
 readme = "README.md"
@@ -12,10 +12,10 @@ authors = [{ name = "Tomey General Company, LLC" }]
 dependencies = []
 
 [project.scripts]
-walt-mail = "walt_mail.server:main"
+aeneas = "aeneas.server:main"
 
 [tool.setuptools.packages.find]
-include = ["walt_mail*"]
+include = ["aeneas*"]
 
 [tool.setuptools.package-data]
-walt_mail = ["brand/*.png"]
+aeneas = ["brand/*.png"]

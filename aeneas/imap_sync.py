@@ -1,6 +1,6 @@
-"""IMAP4-SSL mailbox synchronizer rewritten from WALT's email importer.
+"""IMAP4-SSL mailbox synchronizer for AENEAS.
 
-Replaces WALT's hardcoded service-request/ticket filter with generic MIME decoding,
+Provides generic MIME decoding,
 \Seen flag preservation, UIDVALIDITY-scoped deduplication, and custom rule bucket routing.
 """
 from __future__ import annotations
@@ -75,7 +75,7 @@ def validate_imap_host(host: str, port: int = 993) -> tuple[str, int]:
     if not (1 <= port_num <= 65535):
         raise ValueError("IMAP port must be between 1 and 65535.")
 
-    allow_local = os.environ.get("WALT_MAIL_ALLOW_LOCAL_IMAP", "") == "1"
+    allow_local = os.environ.get("AENEAS_ALLOW_LOCAL_IMAP", "") == "1"
     if not allow_local:
         if cleaned in ("localhost", "localhost.localdomain") or cleaned.endswith(".local") or cleaned.endswith(".internal"):
             raise ValueError("Local or internal IMAP hostnames are blocked for safety.")

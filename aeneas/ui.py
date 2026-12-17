@@ -1,13 +1,14 @@
-"""Ultra-simple, grandmother-and-10-year-old-friendly bucketized dashboard UI for WALT Mail."""
+"""Ultra-simple, grandmother-and-10-year-old-friendly bucketized dashboard UI for AENEAS."""
 
 from __future__ import annotations
 
-WALT_MAIL_HTML = r"""<!doctype html>
+AENEAS_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WALT Mail — Simple Inbox Organizer</title>
+  <title>AENEAS — Automated Email Navigation, Extraction And Sorting</title>
+  <link rel="icon" href="/brand/aeneas.png" type="image/png" />
   <style>
     :root {
       --bg: #f6f8fa;
@@ -32,7 +33,7 @@ WALT_MAIL_HTML = r"""<!doctype html>
     }
     .shell { display: flex; min-height: 100vh; }
 
-    /* Left WALT Control Sidebar */
+    /* Left AENEAS Control Sidebar */
     .sidebar {
       width: 244px; flex: 0 0 244px; background: var(--surface);
       border-right: 1px solid var(--border); padding: 14px;
@@ -100,7 +101,7 @@ WALT_MAIL_HTML = r"""<!doctype html>
       padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
     }
     .topbar-left { display: flex; align-items: center; gap: 14px; }
-    .topbar-left img.walt-logo { height: 42px; width: auto; object-fit: contain; }
+    .topbar-left img.aeneas-logo { height: 56px; width: 56px; object-fit: contain; border-radius: 50%; }
     .topbar-sep { width: 1px; height: 32px; background: var(--border); }
     .topbar h1 { margin: 0; font-size: 20px; font-weight: 800; }
     .topbar p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
@@ -270,7 +271,7 @@ WALT_MAIL_HTML = r"""<!doctype html>
             <img src="/brand/tomey.png" alt="Tomey General Company" />
             <div>
               <div class="brand-sub">Tomey General</div>
-              <div class="brand-title">WALT Mail</div>
+              <div class="brand-title">AENEAS</div>
             </div>
           </div>
           <div class="brand-meta">
@@ -308,11 +309,11 @@ WALT_MAIL_HTML = r"""<!doctype html>
     <div class="main">
       <header class="topbar">
         <div class="topbar-left">
-          <img class="walt-logo" src="/brand/walt.png" alt="WALT Mail" />
+          <img class="aeneas-logo" src="/brand/aeneas.png" alt="AENEAS" />
           <div class="topbar-sep"></div>
           <div>
             <h1 id="page-title">My Inbox</h1>
-            <p id="page-subtitle">Your emails, sorted automatically into simple buckets.</p>
+            <p id="page-subtitle">Automated Email Navigation, Extraction And Sorting</p>
           </div>
         </div>
         <div class="topbar-right">
@@ -544,7 +545,7 @@ WALT_MAIL_HTML = r"""<!doctype html>
       $("nav-setup").classList.toggle("active", view === "setup");
       $("page-title").textContent = view === "inbox" ? "My Inbox" : "Connect Your Email";
       $("page-subtitle").textContent = view === "inbox"
-        ? "Your emails, sorted automatically into simple buckets."
+        ? "Automated Email Navigation, Extraction And Sorting"
         : "3 quick steps — no tech skills needed.";
     }
 

@@ -1,4 +1,4 @@
-"""Local JSON custom rule engine replacing WALT's hardcoded ticket matching.
+"""Local JSON custom rule engine for AENEAS keyword buckets.
 
 Each rule defines a user-created keyword bucket stored in `rules.json`:
   - id: unique identifier

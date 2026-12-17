@@ -1,4 +1,4 @@
-"""Comprehensive unit and HTTP integration tests for WALT Mail."""
+"""Comprehensive unit and HTTP integration tests for AENEAS."""
 from __future__ import annotations
 
 import json
@@ -10,11 +10,11 @@ import unittest
 import urllib.error
 import urllib.request
 
-from walt_mail.imap_sync import sync_mailbox_once, test_imap_connection, validate_imap_host
-from walt_mail.presets import PRESET_BY_ID, list_presets
-from walt_mail.rules import BucketRule, classify_message, load_rules, save_rules
-from walt_mail.server import WaltMailApp, create_server
-from walt_mail.store import MailStore, UNBUCKETED_ID
+from aeneas.imap_sync import sync_mailbox_once, test_imap_connection, validate_imap_host
+from aeneas.presets import PRESET_BY_ID, list_presets
+from aeneas.rules import BucketRule, classify_message, load_rules, save_rules
+from aeneas.server import AeneasApp, create_server
+from aeneas.store import MailStore, UNBUCKETED_ID
 
 
 class _FakeIMAP:
@@ -149,8 +149,8 @@ class TestImapSyncAndStore(unittest.TestCase):
             b"102": (b"\\Seen", _raw_email(sender="PayPal <service@paypal.com>", subject="Your receipt", body="Payment confirmed <b onclick=evil()>thanks</b>", html_only=True)),
             b"103": (b"", _raw_email(sender="Friend <hi@example.org>", subject="Weekend plans", body="Want to grab lunch Saturday?")),
         }
-        old_flag = os.environ.get("WALT_MAIL_ALLOW_LOCAL_IMAP")
-        os.environ["WALT_MAIL_ALLOW_LOCAL_IMAP"] = "1"
+        old_flag = os.environ.get("AENEAS_ALLOW_LOCAL_IMAP")
+        os.environ["AENEAS_ALLOW_LOCAL_IMAP"] = "1"
         try:
             with tempfile.TemporaryDirectory() as td:
                 store = MailStore(td)
@@ -196,9 +196,9 @@ class TestImapSyncAndStore(unittest.TestCase):
                 self.assertIn("App Password", bad["message"])
         finally:
             if old_flag is None:
-                os.environ.pop("WALT_MAIL_ALLOW_LOCAL_IMAP", None)
+                os.environ.pop("AENEAS_ALLOW_LOCAL_IMAP", None)
             else:
-                os.environ["WALT_MAIL_ALLOW_LOCAL_IMAP"] = old_flag
+                os.environ["AENEAS_ALLOW_LOCAL_IMAP"] = old_flag
 
 
 class TestHttpServerApi(unittest.TestCase):
@@ -206,11 +206,11 @@ class TestHttpServerApi(unittest.TestCase):
         fake_msgs = {
             b"201": (b"", _raw_email(sender="Lead <lead@client.io>", subject="Quote request", body="Need pricing")),
         }
-        old_flag = os.environ.get("WALT_MAIL_ALLOW_LOCAL_IMAP")
-        os.environ["WALT_MAIL_ALLOW_LOCAL_IMAP"] = "1"
+        old_flag = os.environ.get("AENEAS_ALLOW_LOCAL_IMAP")
+        os.environ["AENEAS_ALLOW_LOCAL_IMAP"] = "1"
         try:
             with tempfile.TemporaryDirectory() as td:
-                app = WaltMailApp(data_dir=td, imap_factory=lambda h, p: _FakeIMAP(fake_msgs))
+                app = AeneasApp(data_dir=td, imap_factory=lambda h, p: _FakeIMAP(fake_msgs))
                 srv = create_server(app, host="127.0.0.1", port=0)
                 port = srv.server_address[1]
                 t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -218,13 +218,13 @@ class TestHttpServerApi(unittest.TestCase):
                 base = f"http://127.0.0.1:{port}"
                 try:
                     html_txt = urllib.request.urlopen(f"{base}/").read().decode()
-                    self.assertIn("WALT Mail", html_txt)
+                    self.assertIn("AENEAS", html_txt)
                     self.assertIn("Who is your email with?", html_txt)
                     self.assertIn("Add a New Bucket", html_txt)
                     with urllib.request.urlopen(f"{base}/api/health") as hresp:
                         hdata = json.loads(hresp.read().decode("utf-8"))
                         self.assertTrue(hdata["ok"])
-                        self.assertEqual(hdata["app"], "walt_mail")
+                        self.assertEqual(hdata["app"], "aeneas")
                     png = urllib.request.urlopen(f"{base}/brand/tomey.png").read()
                     self.assertTrue(png.startswith(b"\x89PNG"))
 
@@ -243,7 +243,7 @@ class TestHttpServerApi(unittest.TestCase):
                             f"{base}{path}",
                             method=method,
                             data=json.dumps(payload).encode(),
-                            headers={"Content-Type": "application/json", "X-Requested-With": "WALT-Mail"},
+                            headers={"Content-Type": "application/json", "X-Requested-With": "AENEAS"},
                         )
                         return json.loads(urllib.request.urlopen(req).read().decode())
 
@@ -285,9 +285,9 @@ class TestHttpServerApi(unittest.TestCase):
                     srv.server_close()
         finally:
             if old_flag is None:
-                os.environ.pop("WALT_MAIL_ALLOW_LOCAL_IMAP", None)
+                os.environ.pop("AENEAS_ALLOW_LOCAL_IMAP", None)
             else:
-                os.environ["WALT_MAIL_ALLOW_LOCAL_IMAP"] = old_flag
+                os.environ["AENEAS_ALLOW_LOCAL_IMAP"] = old_flag
 
 
 if __name__ == "__main__":
