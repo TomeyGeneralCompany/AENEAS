@@ -12,3 +12,11 @@ venv/
 *.db-shm
 mailbox.secret
 .DS_Store
+
+keystore.properties
+*.jks
+*.keystore
+packaging/android/.gradle/
+packaging/android/app/build/
+packaging/android/build/
+packaging/android/local.properties

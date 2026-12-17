@@ -1,0 +1,41 @@
+{
+  "version": "1.0.0",
+  "name": "AENEAS",
+  "subtitle": "Automated Email Navigation, Extraction And Sorting",
+  "description": "Simple, private email organizer with guided setup for Gmail, Yahoo, Outlook, GMX, and iCloud plus custom keyword buckets.",
+  "type": "privileged",
+  "launch_path": "/index.html",
+  "theme_color": "#c9031e",
+  "orientation": "default",
+  "cursor": false,
+  "icons": {
+    "56": "/icons/icon_56.png",
+    "112": "/icons/icon_112.png",
+    "128": "/icons/icon_128.png"
+  },
+  "developer": {
+    "name": "Tomey General Company, LLC",
+    "url": "https://github.com/TomeyGeneralCompany/AENEAS"
+  },
+  "locales": {
+    "en-US": {
+      "name": "AENEAS",
+      "subtitle": "Simple Email Organizer",
+      "description": "Simple, private email organizer with guided Gmail, Yahoo, Outlook, GMX, and iCloud setup plus custom keyword buckets."
+    }
+  },
+  "default_locale": "en-US",
+  "categories": ["utilities"],
+  "permissions": {
+    "tcp-socket": {
+      "description": "Connect directly to your IMAP4-SSL email provider (Gmail, Yahoo, Outlook, GMX, iCloud) over TLS."
+    },
+    "mobiledata": {
+      "description": "Check email over cellular data."
+    },
+    "wifidata": {
+      "description": "Check email over Wi-Fi."
+    }
+  },
+  "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'"
+}

@@ -1,4 +1,4 @@
-name: Build AENEAS Desktop Installers
+name: Build AENEAS Installers (All 5 Platforms)
 
 on:
   workflow_dispatch:
@@ -68,3 +68,37 @@ jobs:
         with:
           name: AENEAS-Linux-ChromeOS-Deb
           path: artifacts/*.deb
+
+  build-android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build Android App Bundle (.aab) and APK
+        working-directory: packaging/android
+        run: gradle bundleRelease assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AENEAS-Android-PlayStore
+          path: |
+            packaging/android/app/build/outputs/bundle/release/*.aab
+            packaging/android/app/build/outputs/apk/release/*.apk
+
+  build-kaios:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build KaiOS 2.5 and 3.0 KaiStore zip packages
+        run: ./packaging/kaios/build-kaios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AENEAS-KaiOS-KaiStore
+          path: artifacts/AENEAS-KaiOS-*.zip

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AENEAS</title>
+  <style>
+    :root { --bg:#f6f8fa; --surface:#fff; --border:#dfe5ec; --text:#0f172a; --muted:#475569; --crimson:#c9031e; --teal:#00beb6; --aqua:#00c4bf; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,Roboto,sans-serif; background:var(--bg); color:var(--text); font-size:15px; }
+    .hdr { background:var(--crimson); border-bottom:3px solid var(--aqua); color:#fff; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; top:0; z-index:20; }
+    .hdr-left { display:flex; align-items:center; gap:10px; }
+    .hdr img { width:40px; height:40px; border-radius:50%; background:#fff; padding:2px; object-fit:contain; }
+    .hdr-title { font-size:18px; font-weight:800; line-height:1.1; }
+    .hdr-sub { font-size:11px; opacity:.9; }
+    .tabs { display:flex; background:#fff; border-bottom:1px solid var(--border); }
+    .tab { flex:1; border:0; background:#fff; padding:12px 8px; font-size:14px; font-weight:800; color:var(--muted); border-bottom:3px solid transparent; }
+    .tab.active { color:#006b66; border-bottom-color:var(--teal); }
+    .wrap { padding:14px; padding-bottom:36px; }
+    .hidden { display:none !important; }
+    .card { background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:14px; }
+    .btn { border:0; border-radius:9px; padding:12px 14px; font-size:15px; font-weight:800; width:100%; display:inline-flex; justify-content:center; align-items:center; gap:6px; }
+    .btn-teal { background:var(--teal); color:#fff; }
+    .btn-crimson { background:var(--crimson); color:#fff; }
+    .btn-ghost { background:#f8fafc; color:var(--text); border:1px solid var(--border); }
+    .btn-sm { padding:8px 10px; font-size:13px; width:auto; }
+    .prov-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0; }
+    .prov { border:2px solid var(--border); background:#fff; border-radius:10px; padding:12px; text-align:left; font-weight:800; font-size:14px; }
+    .prov.sel { border-color:var(--teal); background:#e6faf9; }
+    .prov small { display:block; font-weight:500; color:var(--muted); margin-top:3px; font-size:12px; }
+    label { display:block; font-size:13px; font-weight:800; margin:10px 0 5px; }
+    input, select { width:100%; padding:11px; font-size:15px; border:1px solid var(--border); border-radius:9px; }
+    .banner { margin:12px 14px 0; padding:11px 13px; border-radius:9px; font-size:14px; font-weight:700; display:none; }
+    .banner.show { display:block; }
+    .banner.ok { background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; }
+    .banner.err { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; }
+    .bucket { background:#fff; border:1px solid var(--border); border-top:4px solid var(--teal); border-radius:12px; margin-bottom:14px; overflow:hidden; }
+    .bucket.c-crimson { border-top-color:var(--crimson); } .bucket.c-amber { border-top-color:#d97706; } .bucket.c-slate { border-top-color:#334155; }
+    .b-head { padding:12px 14px; background:#f8fafc; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+    .badge { padding:2px 8px; border-radius:999px; font-size:12px; font-weight:800; background:var(--crimson); color:#fff; }
+    .badge.zero { background:#e2e8f0; color:var(--muted); }
+    .msg { width:100%; border:0; border-bottom:1px solid #eef2f6; background:#fff; padding:12px 14px; text-align:left; display:block; }
+    .msg.unread { background:#f0fdfa; }
+    .msg-subj { font-weight:800; font-size:14px; margin:3px 0; }
+    .msg-snip { font-size:13px; color:var(--muted); }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+    .chip { border:1px solid var(--border); background:#f8fafc; border-radius:999px; padding:6px 11px; font-size:12px; font-weight:700; }
+    .modal-bg { position:fixed; inset:0; background:rgba(15,23,42,.55); display:none; align-items:flex-end; z-index:40; }
+    .modal-bg.open { display:flex; }
+    .modal { background:#fff; width:100%; max-height:85vh; border-radius:16px 16px 0 0; padding:16px; overflow-y:auto; }
+    .body-txt { white-space:pre-wrap; font-size:15px; line-height:1.55; margin-top:12px; }
+  </style>
+</head>
+<body>
+  <header class="hdr">
+    <div class="hdr-left">
+      <img src="/assets/brand/aeneas.png" alt="AENEAS" />
+      <div>
+        <div class="hdr-title">AENEAS</div>
+        <div class="hdr-sub">Automated Email Navigation &amp; Sorting</div>
+      </div>
+    </div>
+    <button type="button" class="btn btn-teal btn-sm" id="btn-refresh">Check Mail</button>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" class="tab active" id="tab-inbox">My Inbox</button>
+    <button type="button" class="tab" id="tab-setup">Connect Email</button>
+  </nav>
+
+  <div class="banner" id="banner"></div>
+
+  <main class="wrap">
+    <!-- 3-Step Guided Setup -->
+    <section id="view-setup" class="hidden">
+      <div class="card" id="step-1">
+        <h2 style="margin:0 0 6px;">1. Who is your email with?</h2>
+        <div style="color:#475569; font-size:14px;">Tap your email company. We fill in all technical settings automatically.</div>
+        <div class="prov-grid" id="prov-grid"></div>
+        <button type="button" class="btn btn-teal" id="to-step-2">Next Step &rarr;</button>
+      </div>
+
+      <div class="card hidden" id="step-2">
+        <h2 style="margin:0 0 6px;" id="s2-title">2. Get your 16-letter code</h2>
+        <p style="font-size:14px; color:#475569; margin:0 0 12px;">Email companies use a special 16-letter sign-in code for apps so your regular password stays private.</p>
+        <button type="button" class="btn btn-crimson" id="s2-open-link">Open App Passwords Page</button>
+        <ol id="s2-steps" style="padding-left:20px; font-size:14px; line-height:1.5;"></ol>
+        <div id="s2-note" style="font-size:13px; color:#475569; background:#f8fafc; padding:10px; border-radius:8px; margin-bottom:12px;"></div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-ghost" id="back-1">&larr; Back</button>
+          <button type="button" class="btn btn-teal" id="to-step-3">I Have My Code &rarr;</button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="step-3">
+        <h2 style="margin:0 0 6px;">3. Paste email &amp; code</h2>
+        <label for="inp-email">Your Email Address</label>
+        <input type="email" id="inp-email" placeholder="you@gmail.com" />
+        <label for="inp-pass">Your 16-Letter App Password</label>
+        <input type="password" id="inp-pass" placeholder="Paste code here (spaces are fine)" />
+        <details style="margin:12px 0; font-size:13px;">
+          <summary style="font-weight:700; color:#475569;">Advanced server settings</summary>
+          <label for="inp-host">IMAP Server</label>
+          <input type="text" id="inp-host" />
+          <label for="inp-port">Port</label>
+          <input type="number" id="inp-port" value="993" />
+          <label for="inp-folder">Folder</label>
+          <input type="text" id="inp-folder" value="INBOX" />
+        </details>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button type="button" class="btn btn-ghost" id="back-2">&larr; Back</button>
+          <button type="button" class="btn btn-teal" id="btn-connect">Connect &amp; Check Mail</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bucketized Inbox -->
+    <section id="view-inbox">
+      <div class="card">
+        <strong style="font-size:15px;">Add a New Bucket</strong>
+        <label for="r-name">Bucket Name</label>
+        <input type="text" id="r-name" placeholder="Example: Bills &amp; Receipts" />
+        <label for="r-kw">Words to look for (comma separated)</label>
+        <input type="text" id="r-kw" placeholder="Example: invoice, receipt, bill" />
+        <button type="button" class="btn btn-teal" style="margin-top:10px;" id="btn-add-bucket">+ Add Bucket</button>
+        <div class="chips">
+          <button type="button" class="chip" data-tpl="bills">+ Bills</button>
+          <button type="button" class="chip" data-tpl="packages">+ Packages</button>
+          <button type="button" class="chip" data-tpl="family">+ Family</button>
+          <button type="button" class="chip" data-tpl="work">+ Work</button>
+        </div>
+      </div>
+      <div id="buckets"></div>
+    </section>
+  </main>
+
+  <div class="modal-bg" id="reader">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
+        <div>
+          <strong id="rd-subj" style="font-size:16px;"></strong>
+          <div id="rd-meta" style="font-size:13px; color:#475569; margin-top:4px;"></div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="rd-close">Close</button>
+      </div>
+      <div class="body-txt" id="rd-body"></div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const callbacks = {};
+    let cbSeq = 1;
+    window.__aeneasResolve = (id, jsonStr) => {
+      const fn = callbacks[id];
+      delete callbacks[id];
+      if (fn) fn(JSON.parse(jsonStr));
+    };
+    function callNative(action, payload = {}) {
+      return new Promise((resolve) => {
+        const id = "cb_" + (cbSeq++);
+        callbacks[id] = resolve;
+        window.AeneasAndroid.invoke(id, action, JSON.stringify(payload));
+      });
+    }
+
+    const STARTERS = {
+      bills: { name: "Bills & Receipts", keywords: ["invoice","receipt","bill","payment"], color: "teal" },
+      packages: { name: "Packages & Orders", keywords: ["shipped","tracking","delivery","order"], color: "amber" },
+      family: { name: "Family & Friends", keywords: ["dinner","weekend","birthday","photos"], color: "crimson" },
+      work: { name: "Work & Quotes", keywords: ["quote","estimate","urgent","meeting"], color: "slate" }
+    };
+
+    const $ = (id) => document.getElementById(id);
+    let state = null;
+    let selectedProvider = "gmail";
+    let autoWizardDone = false;
+
+    function banner(msg, tone = "ok") {
+      const b = $("banner");
+      b.textContent = msg;
+      b.className = "banner show " + tone;
+    }
+
+    function setTab(name) {
+      $("view-inbox").classList.toggle("hidden", name !== "inbox");
+      $("view-setup").classList.toggle("hidden", name !== "setup");
+      $("tab-inbox").classList.toggle("active", name === "inbox");
+      $("tab-setup").classList.toggle("active", name === "setup");
+    }
+
+    function setStep(n) {
+      [1,2,3].forEach((i) => $("step-" + i).classList.toggle("hidden", i !== n));
+      const p = (state?.presets || []).find((x) => x.id === selectedProvider) || state?.presets?.[0];
+      if (!p) return;
+      $("s2-title").textContent = "2. Get your " + p.label + " code";
+      $("s2-open-link").textContent = p.app_password_label || "Open Setup Guide";
+      $("s2-open-link").classList.toggle("hidden", !p.app_password_url);
+      $("s2-open-link").onclick = () => window.AeneasAndroid.openExternalUrl(p.app_password_url);
+      const ol = $("s2-steps"); ol.textContent = "";
+      (p.steps || []).forEach((s) => { const li = document.createElement("li"); li.textContent = s; ol.appendChild(li); });
+      $("s2-note").textContent = p.notes || "";
+      $("inp-email").placeholder = p.username_hint || "you@example.com";
+    }
+
+    function renderProviders() {
+      const g = $("prov-grid"); g.textContent = "";
+      (state.presets || []).forEach((p) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "prov" + (p.id === selectedProvider ? " sel" : "");
+        b.textContent = p.label;
+        const sm = document.createElement("small");
+        sm.textContent = p.username_hint;
+        b.appendChild(sm);
+        b.onclick = () => {
+          selectedProvider = p.id;
+          $("inp-host").value = p.imap_host || "";
+          $("inp-port").value = p.imap_port || 993;
+          $("inp-folder").value = p.default_folder || "INBOX";
+          renderProviders();
+          setStep(2);
+        };
+        g.appendChild(b);
+      });
+    }
+
+    function renderBuckets() {
+      const wrap = $("buckets"); wrap.textContent = "";
+      const dash = state.dashboard || {};
+      (dash.buckets || []).forEach((b) => {
+        const card = document.createElement("div");
+        card.className = "bucket c-" + (b.rule.color || "teal");
+        const head = document.createElement("div");
+        head.className = "b-head";
+        const nm = document.createElement("strong");
+        nm.textContent = b.rule.name;
+        const right = document.createElement("div");
+        right.style.display = "flex"; right.style.gap = "8px"; right.style.alignItems = "center";
+        const badge = document.createElement("span");
+        badge.className = "badge" + (b.unread_count === 0 ? " zero" : "");
+        badge.textContent = b.unread_count + " unread";
+        const del = document.createElement("button");
+        del.type = "button"; del.className = "btn btn-ghost btn-sm"; del.textContent = "Remove";
+        del.onclick = async () => { await callNative("deleteRule", { id: b.rule.id }); await loadState(); };
+        right.appendChild(badge); right.appendChild(del);
+        head.appendChild(nm); head.appendChild(right);
+        card.appendChild(head);
+        if (!b.messages || b.messages.length === 0) {
+          const emp = document.createElement("div");
+          emp.style.padding = "16px"; emp.style.color = "#64748b"; emp.style.fontSize = "13px";
+          emp.textContent = "No emails in this bucket yet.";
+          card.appendChild(emp);
+        } else {
+          b.messages.forEach((m) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "msg" + (m.is_read ? "" : " unread");
+            const s1 = document.createElement("div");
+            s1.style.fontSize = "12px"; s1.style.color = "#475569";
+            s1.textContent = (m.is_read ? "" : "● ") + (m.sender_name || m.sender_email) + " • " + m.received_at;
+            const s2 = document.createElement("div"); s2.className = "msg-subj"; s2.textContent = m.subject;
+            const s3 = document.createElement("div"); s3.className = "msg-snip"; s3.textContent = m.snippet;
+            btn.appendChild(s1); btn.appendChild(s2); btn.appendChild(s3);
+            btn.onclick = async () => {
+              const res = await callNative("getMessage", { id: m.id });
+              if (res.ok && res.message) {
+                $("rd-subj").textContent = res.message.subject;
+                $("rd-meta").textContent = (res.message.sender_name || res.message.sender_email) + " • " + res.message.received_at;
+                $("rd-body").textContent = res.message.body_text || res.message.snippet;
+                $("reader").classList.add("open");
+                if (!m.is_read) { await callNative("setRead", { id: m.id, is_read: true }); await loadState(); }
+              }
+            };
+            card.appendChild(btn);
+          });
+        }
+        wrap.appendChild(card);
+      });
+    }
+
+    async function loadState() {
+      state = await callNative("getState", {});
+      const s = state.settings || {};
+      selectedProvider = s.provider || "gmail";
+      $("inp-email").value = s.imap_username || "";
+      $("inp-host").value = s.imap_host || "imap.gmail.com";
+      $("inp-port").value = s.imap_port || 993;
+      $("inp-folder").value = s.imap_folder || "INBOX";
+      renderProviders();
+      renderBuckets();
+      if (!autoWizardDone && (!s.imap_username || !s.has_password)) {
+        autoWizardDone = true;
+        setTab("setup");
+        setStep(1);
+      }
+    }
+
+    $("tab-inbox").onclick = () => setTab("inbox");
+    $("tab-setup").onclick = () => { setTab("setup"); setStep(1); };
+    $("to-step-2").onclick = () => setStep(2);
+    $("back-1").onclick = () => setStep(1);
+    $("to-step-3").onclick = () => setStep(3);
+    $("back-2").onclick = () => setStep(2);
+    $("rd-close").onclick = () => $("reader").classList.remove("open");
+
+    $("btn-connect").onclick = async () => {
+      const res = await callNative("saveAndConnect", {
+        provider: selectedProvider,
+        imap_host: $("inp-host").value.trim(),
+        imap_port: Number($("inp-port").value) || 993,
+        imap_folder: $("inp-folder").value.trim() || "INBOX",
+        imap_username: $("inp-email").value.trim(),
+        app_password: $("inp-pass").value.trim(),
+      });
+      if (!res.ok) { banner(res.error || "Could not connect.", "err"); return; }
+      $("inp-pass").value = "";
+      await loadState();
+      setTab("inbox");
+      banner("Connected! Pulled " + (res.imported || 0) + " emails into your buckets.");
+    };
+
+    $("btn-refresh").onclick = async () => {
+      const res = await callNative("syncNow", {});
+      if (!res.ok) { banner(res.error || "Connect your email first.", "err"); return; }
+      await loadState();
+      banner("Inbox updated (" + (res.imported || 0) + " new emails).");
+    };
+
+    $("btn-add-bucket").onclick = async () => {
+      const res = await callNative("addRule", { name: $("r-name").value.trim(), keywords: $("r-kw").value });
+      if (!res.ok) { banner(res.error || "Could not add bucket.", "err"); return; }
+      $("r-name").value = ""; $("r-kw").value = "";
+      await loadState();
+      banner("Bucket added!");
+    };
+
+    document.querySelectorAll(".chip").forEach((c) => {
+      c.onclick = async () => {
+        const tpl = STARTERS[c.dataset.tpl];
+        if (!tpl) return;
+        await callNative("addRule", tpl);
+        await loadState();
+        banner('Added "' + tpl.name + '" bucket!');
+      };
+    });
+
+    loadState();
+  })();
+  </script>
+</body>
+</html>
