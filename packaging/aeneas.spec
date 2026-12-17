@@ -6,6 +6,7 @@ import sys
 
 ROOT = Path(SPECPATH).parent
 ICON_ICO = str(ROOT / "aeneas" / "brand" / "aeneas.ico")
+ICON_PNG = str(ROOT / "aeneas" / "brand" / "aeneas.png")
 
 a = Analysis(
     [str(ROOT / "packaging" / "aeneas_desktop.py")],
@@ -58,5 +59,6 @@ if sys.platform == "darwin":
     app = BUNDLE(
         coll,
         name="AENEAS.app",
+        icon=ICON_PNG,
         bundle_identifier="com.tomeygeneral.aeneas",
     )

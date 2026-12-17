@@ -23,8 +23,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut (recommended)"; Gro
 Source: "..\..\dist\AENEAS\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\AENEAS"; Filename: "{app}\AENEAS.exe"; IconFilename: "{app}\_internal\aeneas\brand\aeneas.ico"
-Name: "{autodesktop}\AENEAS"; Filename: "{app}\AENEAS.exe"; IconFilename: "{app}\_internal\aeneas\brand\aeneas.ico"; Tasks: desktopicon
+Name: "{group}\AENEAS"; Filename: "{app}\AENEAS.exe"
+Name: "{autodesktop}\AENEAS"; Filename: "{app}\AENEAS.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\AENEAS.exe"; Description: "Open AENEAS right now"; Flags: nowait postinstall skipifsilent
