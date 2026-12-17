@@ -218,8 +218,13 @@ class TestHttpServerApi(unittest.TestCase):
                 base = f"http://127.0.0.1:{port}"
                 try:
                     html_txt = urllib.request.urlopen(f"{base}/").read().decode()
-                    self.assertIn("WALT MAIL", html_txt)
-                    self.assertIn("Add Keyword Bucket", html_txt)
+                    self.assertIn("WALT Mail", html_txt)
+                    self.assertIn("Who is your email with?", html_txt)
+                    self.assertIn("Add a New Bucket", html_txt)
+                    with urllib.request.urlopen(f"{base}/api/health") as hresp:
+                        hdata = json.loads(hresp.read().decode("utf-8"))
+                        self.assertTrue(hdata["ok"])
+                        self.assertEqual(hdata["app"], "walt_mail")
                     png = urllib.request.urlopen(f"{base}/brand/tomey.png").read()
                     self.assertTrue(png.startswith(b"\x89PNG"))
 

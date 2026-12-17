@@ -1,8 +1,5 @@
-"""Hardcoded IMAP provider presets and App Password helper guides.
+"""Hardcoded IMAP4-SSL email provider presets and plain-English App Password guides."""
 
-Covers Gmail, Yahoo, Outlook / Office 365, GMX, iCloud, and Custom IMAP servers
-so non-technical users can connect a mailbox without hunting for server settings.
-"""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
@@ -20,18 +17,16 @@ class ProviderPreset:
     app_password_label: str
     username_hint: str
     steps: tuple[str, ...]
-    notes: str = ""
+    notes: str
 
     def to_dict(self) -> dict:
-        d = asdict(self)
-        d["steps"] = list(self.steps)
-        return d
+        return asdict(self)
 
 
 PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
     ProviderPreset(
         id="gmail",
-        label="Gmail / Google Workspace",
+        label="Gmail",
         imap_host="imap.gmail.com",
         imap_port=993,
         default_folder="INBOX",
@@ -40,11 +35,11 @@ PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
         app_password_label="Open Google App Passwords",
         username_hint="you@gmail.com",
         steps=(
-            "Turn on 2-Step Verification in your Google Account Security settings if it is not already enabled.",
-            "Click 'Open Google App Passwords', name the app 'WALT Mail', and click Create.",
-            "Copy the 16-character password Google shows (spaces are fine — WALT Mail strips them automatically) and paste it below.",
+            "Click the big red button below to open your Google App Passwords page (sign in to Google if it asks).",
+            "Type 'WALT Mail' in the box and click Create. Google will pop up a 16-letter code in a yellow box.",
+            "Copy that 16-letter code and paste it on the next screen. Spaces do not matter!",
         ),
-        notes="Regular Gmail account passwords do not work over IMAP; you must use a 16-character App Password.",
+        notes="If Google says App Passwords isn't available yet, turn on '2-Step Verification' in your Google Security settings first, then click the button again.",
     ),
     ProviderPreset(
         id="yahoo",
@@ -57,28 +52,28 @@ PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
         app_password_label="Open Yahoo App Passwords",
         username_hint="you@yahoo.com",
         steps=(
-            "Sign in to your Yahoo Account Security page and verify 2-Step Verification is active.",
-            "Click 'Generate app password' (or 'Generate and manage app passwords'), enter 'WALT Mail', and click Generate.",
-            "Copy the generated 16-character code and paste it into the App Password field below.",
+            "Click the big red button below to open your Yahoo Security page and sign in.",
+            "Click 'Generate app password', type 'WALT Mail', and click Generate.",
+            "Copy the 16-letter code Yahoo gives you and paste it on the next screen.",
         ),
-        notes="Works for @yahoo.com, @ymail.com, and @rocketmail.com mailboxes.",
+        notes="Works with @yahoo.com, @ymail.com, and @rocketmail.com email addresses.",
     ),
     ProviderPreset(
         id="outlook",
-        label="Outlook / Hotmail / Live / Office 365",
+        label="Outlook / Hotmail / Live",
         imap_host="outlook.office365.com",
         imap_port=993,
         default_folder="INBOX",
         uses_ssl=True,
         app_password_url="https://account.live.com/proofs/manage/additional",
-        app_password_label="Open Microsoft Security & App Passwords",
+        app_password_label="Open Microsoft App Passwords",
         username_hint="you@outlook.com",
         steps=(
-            "Open Microsoft Additional Security Options and ensure Two-step verification is turned on.",
-            "Under 'App passwords', select 'Create a new app password' to generate a dedicated IMAP password.",
-            "Confirm POP and IMAP access is enabled in Outlook.com Settings -> Mail -> Sync email, then paste the password below.",
+            "Click the big red button below to open Microsoft Security and sign in.",
+            "Make sure Two-step verification is turned on, then scroll to 'App passwords' and click 'Create a new app password'.",
+            "Copy the new code Microsoft shows you and paste it on the next screen.",
         ),
-        notes="For Microsoft 365 work accounts, verify your tenant administrator has IMAP enabled.",
+        notes="Works for @outlook.com, @hotmail.com, @live.com, and Microsoft 365 email.",
     ),
     ProviderPreset(
         id="gmx",
@@ -88,35 +83,35 @@ PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
         default_folder="INBOX",
         uses_ssl=True,
         app_password_url="https://support.gmx.com/pop-imap/imap/index.html",
-        app_password_label="Open GMX IMAP & App Password Guide",
+        app_password_label="Open GMX Setup Guide",
         username_hint="you@gmx.com",
         steps=(
-            "Log in to GMX webmail, open Settings -> POP3 & IMAP, check 'Enable access to this account via POP3 and IMAP', and save.",
-            "If GMX 2FA is turned on, open My Account -> Security -> Application-specific passwords and create one for 'WALT Mail'.",
-            "Use your full GMX email address as the username and paste your GMX password (or application-specific password) below.",
+            "Sign in to GMX in your browser, open Settings -> POP3 & IMAP, check the box to allow email apps, and click Save.",
+            "If you use 2-step login on GMX, go to My Account -> Security -> Application-specific passwords and create one called 'WALT Mail'.",
+            "Enter your full GMX email and password (or app password) on the next screen.",
         ),
-        notes="Use imap.gmx.net if your account is on gmx.de / gmx.at / gmx.ch.",
+        notes="For German/Austrian/Swiss accounts (gmx.de / gmx.at / gmx.ch), open Advanced Server Settings and use imap.gmx.net.",
     ),
     ProviderPreset(
         id="icloud",
-        label="iCloud Mail",
+        label="iCloud Mail (Apple)",
         imap_host="imap.mail.me.com",
         imap_port=993,
         default_folder="INBOX",
         uses_ssl=True,
         app_password_url="https://account.apple.com/account/manage",
-        app_password_label="Open Apple Account App-Specific Passwords",
+        app_password_label="Open Apple Account Passwords",
         username_hint="you@icloud.com",
         steps=(
-            "Sign in at account.apple.com and go to Sign-In and Security -> App-Specific Passwords.",
-            "Click '+' to generate a password labeled 'WALT Mail'.",
-            "Paste the xxxx-xxxx-xxxx-xxxx password below with your full @icloud.com address.",
+            "Click the big red button below to sign in to your Apple Account.",
+            "Tap 'Sign-In and Security', then 'App-Specific Passwords', then click '+' and name it 'WALT Mail'.",
+            "Copy the 16-letter code Apple gives you and paste it on the next screen.",
         ),
-        notes="Apple requires an App-Specific Password for all third-party IMAP clients.",
+        notes="Works with @icloud.com, @me.com, and @mac.com email addresses.",
     ),
     ProviderPreset(
         id="custom",
-        label="Custom IMAP Server",
+        label="Other Email Provider",
         imap_host="",
         imap_port=993,
         default_folder="INBOX",
@@ -125,11 +120,11 @@ PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
         app_password_label="",
         username_hint="you@yourdomain.com",
         steps=(
-            "Enter the IMAP4-SSL hostname and port (usually 993) provided by your email host.",
-            "Use your full mailbox login username and IMAP password or provider app password.",
-            "Click 'Test Connection' to verify login before saving.",
+            "Ask your email provider (or check their help page) for their 'IMAP server' address.",
+            "Open 'Server settings' on the next screen and type that address in (the port is almost always 993).",
+            "Type your full email address and password, then click Connect.",
         ),
-        notes="Supports any standard IMAP4-SSL (TLS) mailbox.",
+        notes="Works with almost any email account that supports standard IMAP.",
     ),
 )
 

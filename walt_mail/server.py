@@ -195,8 +195,8 @@ def make_handler(app: WaltMailApp):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "Brand asset not found."})
                 return
 
-            if path == "/health":
-                self._send_json(HTTPStatus.OK, {"ok": True, "version": __version__})
+            if path in ("/health", "/api/health"):
+                self._send_json(HTTPStatus.OK, {"ok": True, "app": "walt_mail", "version": __version__})
                 return
 
             if path == "/api/state":

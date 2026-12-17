@@ -1,1252 +1,1026 @@
-"""Bucketized WALT Mail Dashboard UI (preserving WALT/MAVIS layout & Tomey General branding).
+"""Ultra-simple, grandmother-and-10-year-old-friendly bucketized dashboard UI for WALT Mail."""
 
-Swaps WALT's fixed service-ticket columns for user-created keyword buckets with:
-  - Provider preset dropdowns (Gmail, Yahoo, Outlook, GMX, iCloud, Custom)
-  - Direct App Password helper links & 3-step setup instructions
-  - Easy Add / Edit Keyword Bar (bucket name, keywords, ANY/ALL mode, sender filter)
-  - Unread count badges per bucket + one-click Refresh Inbox
-  - Local rules.json inspector/editor + safe plain-text message reader modal
-"""
 from __future__ import annotations
 
-WALT_MAIL_HTML = r"""<!DOCTYPE html>
+WALT_MAIL_HTML = r"""<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WALT Mail — Tomey General Company, LLC</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WALT Mail — Simple Inbox Organizer</title>
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #000000;
-      --bg-elevated: #111315;
-      --bg-card: #161a1d;
-      --teal: #00beb6;
-      --teal-hover: #009f99;
-      --teal-deep: #008a84;
-      --border-aqua: #00c4bf;
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --border: #dfe5ec;
+      --text: #0f172a;
+      --muted: #475569;
       --crimson: #c9031e;
-      --crimson-dark: #a20218;
+      --crimson-dark: #a40218;
+      --teal: #00beb6;
+      --teal-dark: #009c95;
+      --aqua: #00c4bf;
       --amber: #d97706;
-      --ink: #ffffff;
-      --ink-muted: #d1d5db;
-      --line: rgba(255, 255, 255, 0.22);
-      --line-strong: rgba(255, 255, 255, 0.45);
-      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --slate: #334155;
+      --radius: 12px;
     }
     * { box-sizing: border-box; }
     html, body {
-      margin: 0;
-      padding: 0;
-      min-height: 100%;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--font-sans);
-      font-size: 15px;
-      line-height: 1.45;
+      margin: 0; padding: 0; height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45;
     }
-    a { color: #ffffff; }
-    button, input, select, textarea { font: inherit; }
+    .shell { display: flex; min-height: 100vh; }
 
-    /* WALT / MAVIS 233px Sidebar + Workspace Layout */
-    .dashboard-layout {
-      display: grid;
-      grid-template-columns: 233px minmax(0, 1fr);
-      gap: 22px;
-      max-width: 1520px;
-      margin: 0 auto;
-      padding: 16px;
-      min-height: 100vh;
-    }
+    /* Left WALT Control Sidebar */
     .sidebar {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-width: 0;
+      width: 244px; flex: 0 0 244px; background: var(--surface);
+      border-right: 1px solid var(--border); padding: 14px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      position: sticky; top: 0; height: 100vh;
     }
-    .sidebar-brand {
-      border-radius: 15px;
-      border: 3px solid var(--border-aqua);
-      background: var(--crimson);
-      height: 145px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 18px;
-      padding: 10px;
+    .brand-card {
+      background: var(--crimson); border: 3px solid var(--aqua);
+      border-radius: 10px; padding: 12px; color: #fff;
     }
-    .sidebar-brand img {
-      max-width: 170px;
-      max-height: 112px;
-      object-fit: contain;
+    .brand-row { display: flex; align-items: center; gap: 10px; }
+    .brand-card img {
+      width: 42px; height: 42px; background: #fff; border-radius: 8px;
+      padding: 4px; object-fit: contain;
     }
-    .sidebar-links {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    .brand-sub { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .9; font-weight: 700; }
+    .brand-title { font-size: 18px; font-weight: 800; line-height: 1.15; }
+    .brand-meta {
+      margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.25);
+      display: flex; justify-content: space-between; font-size: 12px; font-weight: 600;
     }
+    .nav { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
     .nav-btn {
-      background: var(--teal);
-      color: #ffffff;
-      border: 0;
-      border-radius: 13px;
-      font-size: 16px;
-      font-weight: 700;
-      padding: 14px 16px;
-      text-align: left;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      transition: background 140ms ease;
+      width: 100%; border: 1px solid var(--border); background: #f8fafc; color: var(--text);
+      border-radius: 9px; padding: 11px 12px; font-size: 15px; font-weight: 700;
+      text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
     }
-    .nav-btn:hover { background: var(--teal-hover); }
-    .nav-btn.active {
-      background: var(--teal-deep);
-      outline: 2px solid #ffffff;
+    .nav-btn:hover { background: #eef2f6; }
+    .nav-btn.active { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 12px; font-weight: 800; background: var(--crimson); color: #fff;
     }
-    .nav-count {
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(255, 255, 255, 0.5);
-      border-radius: 999px;
-      padding: 2px 9px;
-      font-size: 12px;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
+    .sidebar-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .sidebar-label { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted); letter-spacing: .05em; margin-bottom: 8px; }
+    .mini-list { display: flex; flex-direction: column; gap: 4px; max-height: 210px; overflow-y: auto; }
+    .mini-item {
+      border: 0; background: transparent; padding: 6px 8px; border-radius: 7px;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+      font-size: 13px; font-weight: 600; color: var(--text); text-align: left;
     }
-    .sidebar-bottom {
-      border-top: 3px solid var(--border-aqua);
-      margin-top: 32px;
-      padding-top: 14px;
-      font-size: 12px;
-      color: var(--ink-muted);
-      line-height: 1.5;
-    }
-    .sidebar-bottom strong { color: #ffffff; display: block; margin-bottom: 4px; }
+    .mini-item:hover { background: #f1f5f9; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 7px; flex-shrink: 0; }
+    .dot-teal { background: var(--teal); } .dot-crimson { background: var(--crimson); }
+    .dot-amber { background: var(--amber); } .dot-slate { background: var(--slate); }
 
-    /* Main Workspace Header */
-    .dashboard-workspace { min-width: 0; }
-    .dashboard-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-      min-height: 118px;
-      flex-wrap: wrap;
-    }
-    .dashboard-title {
-      display: flex;
-      gap: 20px;
-      align-items: center;
-      min-width: 0;
-    }
-    .dashboard-title strong {
-      font-size: 46px;
-      line-height: 1.05;
-      font-weight: 800;
-      letter-spacing: -0.01em;
-    }
-    .dashboard-title small {
-      display: block;
-      font-size: 15px;
-      color: var(--ink-muted);
-      margin-top: 4px;
-    }
-    .dashboard-title .separator {
-      height: 76px;
-      border-left: 3px solid #ffffff;
-      flex: none;
-    }
-    .seal-box {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .seal-box img {
-      width: 68px;
-      height: 68px;
-      object-fit: contain;
-    }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
     .btn {
-      background: var(--teal);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.75);
-      border-radius: 9px;
-      padding: 10px 16px;
-      font-weight: 700;
-      font-size: 14px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background 140ms ease;
-    }
-    .btn:hover { background: var(--teal-hover); }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn.crimson { background: var(--crimson); }
-    .btn.crimson:hover { background: var(--crimson-dark); }
-    .btn.dark { background: #14171a; }
-    .btn.dark:hover { background: #23282e; }
-    .btn.small { padding: 6px 11px; font-size: 12px; border-radius: 7px; }
-
-    .header-rule {
-      border: 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.75);
-      margin: 12px 0 18px;
-    }
-
-    /* Status / Sync Notice */
-    .status-banner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-aqua);
-      border-radius: 10px;
-      padding: 10px 14px;
-      margin-bottom: 16px;
-      font-size: 13px;
-    }
-    .status-banner.error { border-color: var(--crimson); background: #22090d; }
-    .status-meta { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-
-    /* Easy Add / Edit Keyword Bar */
-    .keyword-bar {
-      background: var(--teal);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 18px;
-      color: #ffffff;
-    }
-    .keyword-bar-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-    }
-    .keyword-bar-head h2 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 800;
-    }
-    .keyword-grid {
-      display: grid;
-      grid-template-columns: 1.1fr 1.6fr 0.75fr 1.1fr auto;
-      gap: 10px;
-      align-items: end;
-    }
-    .field-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    .field-group label { font-size: 12px; font-weight: 700; color: #ffffff; }
-    .field-group input, .field-group select, .field-group textarea {
-      width: 100%;
-      background: #007f7b;
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-    }
-    .field-group input::placeholder, .field-group textarea::placeholder {
-      color: rgba(255, 255, 255, 0.78);
-    }
-    .dark-field input, .dark-field select, .dark-field textarea {
-      background: #0b0e11;
-      border-color: var(--line-strong);
-    }
-
-    /* Filter Toolbar */
-    .toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-    }
-    .toolbar-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      flex: 1;
-    }
-    .search-input {
-      background: var(--bg-elevated);
-      color: #ffffff;
-      border: 1px solid var(--line-strong);
-      border-radius: 8px;
-      padding: 8px 12px;
-      min-width: 240px;
-      flex: 1;
-      max-width: 420px;
-      font-size: 14px;
-    }
-    .toggle-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    /* Bucketized Dashboard Columns */
-    .buckets-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-      gap: 16px;
-      align-items: start;
-    }
-    .bucket-col {
-      background: var(--bg-card);
-      border: 2px solid var(--border-aqua);
-      border-radius: 12px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .bucket-col.accent-crimson { border-color: var(--crimson); }
-    .bucket-col.accent-amber { border-color: var(--amber); }
-    .bucket-col.accent-slate { border-color: rgba(255, 255, 255, 0.35); }
-
-    .bucket-head {
-      background: var(--teal);
-      padding: 13px 14px;
-      color: #ffffff;
-    }
-    .bucket-col.accent-crimson .bucket-head { background: var(--crimson); }
-    .bucket-col.accent-amber .bucket-head { background: #b45309; }
-    .bucket-col.accent-slate .bucket-head { background: #262b31; }
-
-    .bucket-head-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .bucket-name {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 800;
-      line-height: 1.2;
-    }
-    .unread-badge {
-      background: #000000;
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      border-radius: 999px;
-      padding: 2px 10px;
-      font-size: 12px;
-      font-weight: 800;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .unread-badge.zero { opacity: 0.65; }
-    .bucket-meta {
-      margin-top: 6px;
-      font-size: 12px;
-      opacity: 0.95;
-      line-height: 1.4;
-      word-break: break-word;
-    }
-    .bucket-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 9px;
-      flex-wrap: wrap;
-    }
-    .bucket-body {
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: 540px;
-      overflow-y: auto;
-    }
-    .mail-card {
-      background: #0b0d0f;
-      border: 1px solid var(--line);
-      border-radius: 9px;
-      padding: 10px 12px;
-      cursor: pointer;
-      transition: border-color 140ms ease, background 140ms ease;
-    }
-    .mail-card:hover {
-      border-color: var(--border-aqua);
-      background: #12171b;
-    }
-    .mail-card.unread {
-      border-color: #ffffff;
-      background: #131c1e;
-    }
-    .mail-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--ink-muted);
-    }
-    .mail-sender {
-      font-weight: 700;
-      color: #ffffff;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .mail-date {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      white-space: nowrap;
-      flex: none;
-    }
-    .mail-subject {
-      margin-top: 4px;
-      font-size: 14px;
-      font-weight: 700;
-      color: #ffffff;
-      word-break: break-word;
-    }
-    .mail-snippet {
-      margin-top: 4px;
-      font-size: 12px;
-      color: var(--ink-muted);
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .mail-hits {
-      margin-top: 6px;
-      font-size: 11px;
-      font-family: var(--font-mono);
-      color: #7ef9f4;
-    }
-    .bucket-empty {
-      padding: 20px 12px;
-      text-align: center;
-      font-size: 13px;
-      color: var(--ink-muted);
-    }
-
-    /* Setup & Rules Views */
-    .panel {
-      background: var(--bg-card);
-      border: 2px solid var(--border-aqua);
-      border-radius: 12px;
-      padding: 20px;
-      margin-bottom: 18px;
-    }
-    .panel h2 { margin: 0 0 12px; font-size: 20px; }
-    .setup-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-    }
-    .helper-box {
-      background: #0b1617;
-      border: 1px solid var(--border-aqua);
-      border-radius: 10px;
-      padding: 16px;
-      margin-top: 16px;
-    }
-    .helper-box h3 { margin: 0 0 8px; font-size: 16px; color: #7ef9f4; }
-    .helper-box ol { margin: 8px 0 12px; padding-left: 20px; }
-    .helper-box li { margin: 6px 0; font-size: 14px; color: #ffffff; }
-    .helper-link {
-      display: inline-block;
-      background: var(--crimson);
-      color: #ffffff;
+      border: 0; border-radius: 9px; padding: 11px 16px; font-size: 15px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
       text-decoration: none;
-      font-weight: 700;
-      padding: 9px 14px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      font-size: 13px;
     }
-    .helper-link:hover { background: var(--crimson-dark); }
-    .json-editor {
-      width: 100%;
-      min-height: 360px;
-      background: #080a0c;
-      color: #e2e8f0;
-      border: 1px solid var(--line-strong);
-      border-radius: 10px;
-      padding: 14px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      line-height: 1.5;
-      resize: vertical;
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-teal:hover { background: var(--teal-dark); }
+    .btn-crimson { background: var(--crimson); color: #fff; }
+    .btn-crimson:hover { background: var(--crimson-dark); }
+    .btn-ghost { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: #f1f5f9; }
+    .btn-sm { padding: 7px 11px; font-size: 13px; border-radius: 7px; }
+    .btn-block { width: 100%; }
+
+    /* Main Area */
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 14px; }
+    .topbar-left img.walt-logo { height: 42px; width: auto; object-fit: contain; }
+    .topbar-sep { width: 1px; height: 32px; background: var(--border); }
+    .topbar h1 { margin: 0; font-size: 20px; font-weight: 800; }
+    .topbar p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .topbar-right img.seal { width: 42px; height: 42px; object-fit: contain; }
+    .search-input {
+      padding: 9px 12px; border: 1px solid var(--border); border-radius: 9px;
+      font-size: 14px; width: 220px; background: #f8fafc;
+    }
+    .search-input:focus { outline: 2px solid var(--teal); background: #fff; }
+
+    .banner {
+      margin: 14px 24px 0; padding: 12px 16px; border-radius: 9px;
+      font-size: 14px; font-weight: 700; display: none; align-items: center; justify-content: space-between;
+    }
+    .banner.show { display: flex; }
+    .banner.ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .banner.err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+
+    .content { padding: 20px 24px 36px; flex: 1; }
+    .hidden { display: none !important; }
+
+    /* 3-Step Guided Wizard (10-to-70 friendly) */
+    .wizard-wrap { max-width: 780px; margin: 4px auto; }
+    .wizard-card {
+      background: var(--surface); border: 1px solid var(--border); border-top: 5px solid var(--teal);
+      border-radius: var(--radius); padding: 26px; box-shadow: 0 2px 8px rgba(15,23,42,.04);
+    }
+    .stepper { display: flex; gap: 10px; margin-bottom: 22px; }
+    .step-pill {
+      flex: 1; padding: 10px 12px; border-radius: 9px; background: #f1f5f9;
+      color: var(--muted); font-size: 13px; font-weight: 700; text-align: center;
+      border: 1px solid var(--border);
+    }
+    .step-pill.active { background: #e6faf9; color: #006b66; border-color: var(--teal); }
+    .step-pill.done { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; }
+    .wizard-title { margin: 0 0 6px; font-size: 23px; font-weight: 800; }
+    .wizard-sub { margin: 0 0 18px; font-size: 15px; color: var(--muted); }
+    .provider-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+    .provider-card {
+      border: 2px solid var(--border); background: #fff; border-radius: 11px;
+      padding: 16px; text-align: left; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .provider-card:hover { border-color: var(--teal); background: #f0fdfa; }
+    .provider-card.selected { border-color: var(--teal); background: #e6faf9; }
+    .provider-name { font-size: 16px; font-weight: 800; color: var(--text); }
+    .provider-hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+    .guide-box {
+      background: #fff7f8; border: 1px solid #f5c2c9; border-radius: 11px;
+      padding: 18px; margin-bottom: 18px;
+    }
+    .guide-steps { margin: 14px 0 10px; padding-left: 22px; font-size: 15px; }
+    .guide-steps li { margin-bottom: 10px; }
+    .guide-note {
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; font-size: 13px; color: var(--muted); margin-top: 10px;
     }
 
-    /* Safe Plain-Text Reader Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.78);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 100;
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 14px; font-weight: 800; margin-bottom: 6px; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 11px 13px; font-size: 15px; border: 1px solid var(--border);
+      border-radius: 9px; background: #fff; color: var(--text);
     }
-    .modal-backdrop.open { display: flex; }
-    .modal-card {
-      background: var(--bg-card);
-      border: 2px solid var(--border-aqua);
-      border-radius: 14px;
-      width: 100%;
-      max-width: 760px;
-      max-height: 88vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+    .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--teal); }
+    .field-help { font-size: 13px; color: var(--muted); margin-top: 5px; }
+    .wizard-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 20px; }
+
+    details.advanced-box {
+      margin-top: 16px; border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px 14px; background: #f8fafc;
     }
-    .modal-head {
-      background: var(--teal);
-      padding: 14px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+    details.advanced-box summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--muted); }
+    .adv-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+    /* Simple Add Bucket Bar */
+    .add-bar {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 18px;
     }
-    .modal-head h3 { margin: 0; font-size: 18px; }
-    .modal-meta {
-      padding: 12px 18px;
-      border-bottom: 1px solid var(--line);
-      font-size: 13px;
-      color: var(--ink-muted);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 10px;
+    .add-bar-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .add-bar-row { display: grid; grid-template-columns: 1.2fr 2fr auto; gap: 10px; align-items: end; }
+    .more-options {
+      margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
     }
-    .modal-body {
-      padding: 18px;
-      overflow-y: auto;
-      white-space: pre-wrap;
-      word-break: break-word;
-      font-size: 14px;
-      line-height: 1.6;
-      background: #090b0d;
-      flex: 1;
+    .starter-row {
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid #eef2f6;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
     }
-    .modal-foot {
-      padding: 12px 18px;
-      border-top: 1px solid var(--line);
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
+    .starter-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .starter-chip {
+      border: 1px solid var(--border); background: #f8fafc; color: var(--text);
+      border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .starter-chip:hover { border-color: var(--teal); background: #e6faf9; color: #006b66; }
+
+    /* Bucket Columns */
+    .columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; align-items: start; }
+    .col {
+      background: var(--surface); border: 1px solid var(--border); border-top: 5px solid var(--teal);
+      border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column;
+    }
+    .col.c-crimson { border-top-color: var(--crimson); }
+    .col.c-amber { border-top-color: var(--amber); }
+    .col.c-slate { border-top-color: var(--slate); }
+    .col.c-other { border-top-color: #94a3b8; }
+    .col-head { padding: 13px 14px; background: #f8fafc; border-bottom: 1px solid var(--border); }
+    .col-head-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .col-name { font-size: 16px; font-weight: 800; margin: 0; }
+    .col-unread {
+      font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px;
+      background: var(--teal); color: #fff;
+    }
+    .col-unread.zero { background: #e2e8f0; color: var(--muted); }
+    .col.c-crimson .col-unread:not(.zero) { background: var(--crimson); }
+    .col.c-amber .col-unread:not(.zero) { background: var(--amber); }
+    .col.c-slate .col-unread:not(.zero) { background: var(--slate); }
+    .col-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .col-keywords { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+    .kw-tag {
+      font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+      background: #eef2f6; color: #334155;
     }
 
-    .view { display: none; }
-    .view.active { display: block; }
-
-    @media (max-width: 1080px) {
-      .keyword-grid { grid-template-columns: 1fr 1fr; }
-      .setup-grid { grid-template-columns: 1fr; }
+    .msg-list { max-height: 520px; overflow-y: auto; }
+    .msg-card {
+      width: 100%; border: 0; border-bottom: 1px solid #eef2f6; background: #fff;
+      padding: 13px 14px; text-align: left; cursor: pointer; display: block;
     }
-    @media (max-width: 820px) {
-      .dashboard-layout { grid-template-columns: 1fr; }
-      .sidebar-brand { height: 100px; }
-      .sidebar-links { flex-direction: row; flex-wrap: wrap; }
-      .nav-btn { flex: 1; min-width: 140px; }
-      .sidebar-bottom { display: none; }
-      .dashboard-title strong { font-size: 32px; }
+    .msg-card:hover { background: #f8fafc; }
+    .msg-card.unread { background: #f0fdfa; }
+    .msg-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
+    .msg-sender { font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .msg-subj { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .msg-snip { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .empty-col { padding: 24px 14px; text-align: center; color: var(--muted); font-size: 14px; }
+
+    /* Reader Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(15,23,42,.5);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: var(--radius); max-width: 680px; width: 100%;
+      max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,.25);
+    }
+    .modal-head { padding: 16px 20px; background: #f8fafc; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; }
+    .modal-body { padding: 20px; overflow-y: auto; white-space: pre-wrap; font-size: 15px; line-height: 1.6; }
+
+    @media (max-width: 900px) {
+      .shell { flex-direction: column; }
+      .sidebar { width: 100%; height: auto; position: static; flex: none; }
+      .add-bar-row, .more-options, .adv-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <div class="dashboard-layout">
+  <div class="shell">
     <aside class="sidebar">
       <div>
-        <div class="sidebar-brand">
-          <img src="/brand/tomey.png" alt="Tomey General Company, LLC" />
+        <div class="brand-card">
+          <div class="brand-row">
+            <img src="/brand/tomey.png" alt="Tomey General Company" />
+            <div>
+              <div class="brand-sub">Tomey General</div>
+              <div class="brand-title">WALT Mail</div>
+            </div>
+          </div>
+          <div class="brand-meta">
+            <span id="sidebar-status">Ready to connect</span>
+            <span id="sidebar-buckets">0 buckets</span>
+          </div>
         </div>
-        <div class="sidebar-links">
-          <button class="nav-btn active" data-view="buckets" id="nav-buckets">
-            <span>Buckets</span>
-            <span class="nav-count" id="nav-unread-count">0</span>
+
+        <nav class="nav">
+          <button type="button" class="nav-btn active" id="nav-inbox">
+            <span>My Inbox</span>
+            <span class="badge hidden" id="nav-unread-badge">0</span>
           </button>
-          <button class="nav-btn" data-view="setup" id="nav-setup">
-            <span>Mailbox Setup</span>
+          <button type="button" class="nav-btn" id="nav-setup">
+            <span>Connect Email</span>
           </button>
-          <button class="nav-btn" data-view="rules" id="nav-rules">
-            <span>JSON Rules</span>
-          </button>
+        </nav>
+
+        <div class="sidebar-section">
+          <div class="sidebar-label">Your Buckets</div>
+          <div class="mini-list" id="sidebar-mini-list"></div>
         </div>
       </div>
-      <div class="sidebar-bottom">
-        <strong>WALT Mail</strong>
-        Local-first IMAP keyword-bucket organizer by Tomey General Company, LLC.<br />
-        Zero cloud relay · Direct IMAP4-SSL.
+
+      <div class="sidebar-section">
+        <button type="button" class="btn btn-teal btn-block" id="btn-refresh">
+          Check for New Mail
+        </button>
+        <div style="margin-top:8px; font-size:12px; color:#64748b; text-align:center;" id="last-sync-label">
+          Not checked yet
+        </div>
       </div>
     </aside>
 
-    <div class="dashboard-workspace">
-      <header class="dashboard-header">
-        <div class="dashboard-title">
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <img class="walt-logo" src="/brand/walt.png" alt="WALT Mail" />
+          <div class="topbar-sep"></div>
           <div>
-            <strong>WALT MAIL</strong>
-            <small>Keyword-Bucket IMAP Desk · Local Rule Engine</small>
-          </div>
-          <div class="separator" aria-hidden="true"></div>
-          <div class="seal-box">
-            <img src="/brand/tomey-seal.png" alt="Tomey General Company Seal of Quality" />
+            <h1 id="page-title">My Inbox</h1>
+            <p id="page-subtitle">Your emails, sorted automatically into simple buckets.</p>
           </div>
         </div>
-        <div class="header-actions">
-          <button class="btn" id="btn-refresh">Refresh Inbox</button>
-          <button class="btn dark" id="btn-open-setup">Mailbox Setup</button>
+        <div class="topbar-right">
+          <input type="search" id="search-box" class="search-input" placeholder="Search emails..." />
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-unread-filter">Unread Only</button>
+          <img class="seal" src="/brand/tomey-seal.png" alt="Tomey General Seal" />
         </div>
       </header>
-      <hr class="header-rule" />
 
-      <div class="status-banner" id="status-banner">
-        <div id="status-text">Loading local WALT Mail workspace...</div>
-        <div class="status-meta" id="status-meta"></div>
+      <div class="banner" id="banner">
+        <span id="banner-text"></span>
+        <button type="button" class="btn btn-ghost btn-sm" id="banner-close">OK</button>
       </div>
 
-      <!-- VIEW 1: BUCKETIZED DASHBOARD -->
-      <section class="view active" id="view-buckets">
-        <form class="keyword-bar" id="keyword-bar-form">
-          <div class="keyword-bar-head">
-            <h2 id="keyword-bar-title">Add Keyword Bucket</h2>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <input type="hidden" id="edit-rule-id" value="" />
-              <button type="button" class="btn dark small" id="btn-cancel-edit" style="display:none;">Cancel Edit</button>
+      <main class="content">
+        <!-- GUIDED 3-STEP SETUP WIZARD -->
+        <section id="view-setup" class="wizard-wrap hidden">
+          <div class="wizard-card">
+            <div class="stepper">
+              <div class="step-pill active" id="pill-1">1. Pick Email Company</div>
+              <div class="step-pill" id="pill-2">2. Get Sign-In Code</div>
+              <div class="step-pill" id="pill-3">3. Connect Inbox</div>
+            </div>
+
+            <!-- Step 1 -->
+            <div id="wiz-step-1">
+              <h2 class="wizard-title">Who is your email with?</h2>
+              <p class="wizard-sub">Tap the company you use for email. We will set up all the technical stuff for you automatically.</p>
+              <div class="provider-grid" id="provider-grid"></div>
+              <div class="wizard-actions">
+                <button type="button" class="btn btn-ghost" id="btn-skip-setup">Look at My Inbox First</button>
+                <button type="button" class="btn btn-teal" id="btn-to-step-2">Next Step &rarr;</button>
+              </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div id="wiz-step-2" class="hidden">
+              <h2 class="wizard-title" id="step2-heading">Get your 16-letter App Password</h2>
+              <p class="wizard-sub">To keep your account safe, email companies use a special 16-letter sign-in code for email apps instead of your regular password. It only takes 30 seconds.</p>
+              <div class="guide-box">
+                <a id="step2-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-crimson btn-block hidden">Open App Passwords Page</a>
+                <ol class="guide-steps" id="step2-steps"></ol>
+                <div class="guide-note" id="step2-note"></div>
+              </div>
+              <div class="wizard-actions">
+                <button type="button" class="btn btn-ghost" id="btn-back-1">&larr; Back</button>
+                <button type="button" class="btn btn-teal" id="btn-to-step-3">I Have My Code &rarr;</button>
+              </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div id="wiz-step-3" class="hidden">
+              <h2 class="wizard-title">Paste your email &amp; code</h2>
+              <p class="wizard-sub">Everything stays right on your own computer. We never send your password anywhere else.</p>
+
+              <div class="field">
+                <label for="inp-email">Your Email Address</label>
+                <input type="email" id="inp-email" placeholder="you@gmail.com" autocomplete="email" />
+              </div>
+              <div class="field">
+                <label for="inp-pass">Your 16-Letter App Password</label>
+                <input type="password" id="inp-pass" placeholder="Paste the 16-letter code here" autocomplete="off" />
+                <div class="field-help" id="pass-help">Spaces do not matter — we clean them up automatically.</div>
+              </div>
+
+              <details class="advanced-box" id="adv-server-details">
+                <summary>Advanced server settings (you usually do not need to touch this)</summary>
+                <div class="adv-grid">
+                  <div class="field">
+                    <label for="inp-host">IMAP Server</label>
+                    <input type="text" id="inp-host" />
+                  </div>
+                  <div class="field">
+                    <label for="inp-port">Port</label>
+                    <input type="number" id="inp-port" value="993" />
+                  </div>
+                  <div class="field">
+                    <label for="inp-folder">Folder</label>
+                    <input type="text" id="inp-folder" value="INBOX" />
+                  </div>
+                </div>
+              </details>
+
+              <div class="wizard-actions">
+                <button type="button" class="btn btn-ghost" id="btn-back-2">&larr; Back</button>
+                <button type="button" class="btn btn-teal" id="btn-connect-now">Connect &amp; Check My Mail</button>
+              </div>
+            </div>
+
+            <details class="advanced-box" style="margin-top:24px;">
+              <summary>Advanced: Edit or back up rules.json directly</summary>
+              <div style="margin-top:12px;">
+                <textarea id="json-editor" rows="10" style="width:100%; font-family:monospace; font-size:12px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;"></textarea>
+                <div style="margin-top:8px; display:flex; gap:8px;">
+                  <button type="button" class="btn btn-teal btn-sm" id="btn-save-json">Apply JSON Rules</button>
+                </div>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- SIMPLE BUCKET DASHBOARD -->
+        <section id="view-inbox">
+          <div class="add-bar">
+            <div class="add-bar-top">
+              <strong id="bar-title" style="font-size:16px;">Add a New Bucket</strong>
+              <div style="display:flex; gap:10px; align-items:center;">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-more">More options</button>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-cancel-edit">Cancel edit</button>
+              </div>
+            </div>
+
+            <form id="rule-form">
+              <div class="add-bar-row">
+                <div class="field" style="margin:0;">
+                  <label for="r-name">Bucket Name</label>
+                  <input type="text" id="r-name" placeholder="Example: Bills &amp; Receipts" />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="r-keywords">Words to look for (separate with commas)</label>
+                  <input type="text" id="r-keywords" placeholder="Example: invoice, receipt, bill, payment" />
+                </div>
+                <button type="submit" class="btn btn-teal" id="btn-save-rule">+ Add Bucket</button>
+              </div>
+
+              <div class="more-options hidden" id="more-options">
+                <div class="field" style="margin:0;">
+                  <label for="r-sender">Only from people/domains</label>
+                  <input type="text" id="r-sender" placeholder="Example: @amazon.com, mom@gmail.com" />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="r-mode">How should words match?</label>
+                  <select id="r-mode">
+                    <option value="any">Match ANY word (easiest)</option>
+                    <option value="all">Must contain ALL words</option>
+                  </select>
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="r-exclude">Skip emails containing</label>
+                  <input type="text" id="r-exclude" placeholder="Example: unsubscribe, sale" />
+                </div>
+                <div class="field" style="margin:0;">
+                  <label for="r-color">Bucket Color</label>
+                  <select id="r-color">
+                    <option value="teal">Teal</option>
+                    <option value="crimson">Red</option>
+                    <option value="amber">Gold</option>
+                    <option value="slate">Dark Gray</option>
+                  </select>
+                </div>
+              </div>
+            </form>
+
+            <div class="starter-row">
+              <span class="starter-label">Quick 1-click buckets:</span>
+              <button type="button" class="starter-chip" data-tpl="bills">+ Bills &amp; Receipts</button>
+              <button type="button" class="starter-chip" data-tpl="packages">+ Packages &amp; Orders</button>
+              <button type="button" class="starter-chip" data-tpl="family">+ Family &amp; Friends</button>
+              <button type="button" class="starter-chip" data-tpl="work">+ Work &amp; Quotes</button>
             </div>
           </div>
-          <div class="keyword-grid">
-            <div class="field-group">
-              <label for="rule-name">Bucket Name</label>
-              <input id="rule-name" type="text" placeholder="e.g. Urgent Leads, Receipts" required />
-            </div>
-            <div class="field-group">
-              <label for="rule-keywords">Keywords (comma-separated)</label>
-              <input id="rule-keywords" type="text" placeholder="quote, estimate, invoice, callback" />
-            </div>
-            <div class="field-group">
-              <label for="rule-mode">Match Mode</label>
-              <select id="rule-mode">
-                <option value="any">ANY keyword</option>
-                <option value="all">ALL keywords</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label for="rule-sender">Sender Filter (optional)</label>
-              <input id="rule-sender" type="text" placeholder="@stripe.com, boss@acme.com" />
-            </div>
-            <div class="field-group">
-              <button type="submit" class="btn dark" id="btn-save-rule">Add Bucket</button>
-            </div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px;">
-            <div class="field-group">
-              <label for="rule-exclude">Exclude Keywords (optional)</label>
-              <input id="rule-exclude" type="text" placeholder="unsubscribe, newsletter" />
-            </div>
-            <div class="field-group">
-              <label for="rule-search-in">Search In</label>
-              <select id="rule-search-in">
-                <option value="both">Subject + Body</option>
-                <option value="subject">Subject Only</option>
-                <option value="body">Body Only</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label for="rule-color">Column Accent</label>
-              <select id="rule-color">
-                <option value="teal">Teal (Default)</option>
-                <option value="crimson">Crimson (Priority)</option>
-                <option value="amber">Amber (Orders / Alerts)</option>
-                <option value="slate">Slate (Archive / General)</option>
-              </select>
-            </div>
-          </div>
-        </form>
 
-        <div class="toolbar">
-          <div class="toolbar-left">
-            <input class="search-input" id="search-input" type="search" placeholder="Search emails by subject, sender, or text..." />
-            <label class="toggle-label">
-              <input type="checkbox" id="unread-only" />
-              <span>Unread only</span>
-            </label>
-          </div>
-          <div class="status-meta" id="totals-summary"></div>
-        </div>
-
-        <div class="buckets-grid" id="buckets-grid"></div>
-      </section>
-
-      <!-- VIEW 2: MAILBOX SETUP & PROVIDER PRESETS -->
-      <section class="view" id="view-setup">
-        <div class="panel">
-          <h2>Mailbox Connection &amp; Provider Presets</h2>
-          <form id="setup-form">
-            <div class="setup-grid">
-              <div class="field-group dark-field">
-                <label for="provider-select">Email Provider Preset</label>
-                <select id="provider-select"></select>
-              </div>
-              <div class="field-group dark-field">
-                <label for="imap-user">Email Address / Username</label>
-                <input id="imap-user" type="email" placeholder="you@gmail.com" required />
-              </div>
-              <div class="field-group dark-field">
-                <label for="imap-password">App Password <span id="pw-saved-hint" style="color:#7ef9f4;"></span></label>
-                <input id="imap-password" type="password" placeholder="Paste 16-character App Password" autocomplete="new-password" />
-              </div>
-              <div class="field-group dark-field">
-                <label for="imap-host">IMAP Server Host</label>
-                <input id="imap-host" type="text" placeholder="imap.gmail.com" required />
-              </div>
-              <div class="field-group dark-field">
-                <label for="imap-port">IMAP Port (SSL)</label>
-                <input id="imap-port" type="number" min="1" max="65535" value="993" required />
-              </div>
-              <div class="field-group dark-field">
-                <label for="imap-folder">Mailbox Folder</label>
-                <input id="imap-folder" type="text" value="INBOX" required />
-              </div>
-              <div class="field-group dark-field">
-                <label for="max-fetch">Recent Emails to Scan per Refresh</label>
-                <input id="max-fetch" type="number" min="10" max="500" value="150" />
-              </div>
-              <div class="field-group dark-field">
-                <label for="poll-interval">Auto-Refresh Interval (seconds)</label>
-                <input id="poll-interval" type="number" min="30" max="3600" value="300" />
-              </div>
-            </div>
-
-            <div class="helper-box" id="app-password-helper">
-              <h3 id="helper-title">How to get an App Password</h3>
-              <ol id="helper-steps"></ol>
-              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                <a id="helper-link" class="helper-link" href="#" target="_blank" rel="noopener noreferrer">Open Provider App Password Page</a>
-                <span id="helper-notes" style="font-size:12px;color:#d1d5db;"></span>
-              </div>
-            </div>
-
-            <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
-              <button type="button" class="btn dark" id="btn-test-imap">Test Connection</button>
-              <button type="submit" class="btn">Save Settings</button>
-              <button type="button" class="btn crimson" id="btn-save-and-sync">Save &amp; Refresh Inbox Now</button>
-            </div>
-            <div id="setup-result" style="margin-top:12px;font-size:13px;"></div>
-          </form>
-        </div>
-      </section>
-
-      <!-- VIEW 3: RAW LOCAL RULES.JSON EDITOR -->
-      <section class="view" id="view-rules">
-        <div class="panel">
-          <h2>Local JSON Rule Engine (rules.json)</h2>
-          <p style="margin-top:0;font-size:13px;color:#d1d5db;">
-            Every bucket is stored locally in <code id="rules-path-label">rules.json</code>. Saving automatically re-classifies all synced emails across your buckets.
-          </p>
-          <textarea class="json-editor" id="rules-json-editor" spellcheck="false"></textarea>
-          <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
-            <button type="button" class="btn" id="btn-save-json">Save rules.json &amp; Reclassify</button>
-            <button type="button" class="btn dark" id="btn-format-json">Format JSON</button>
-          </div>
-          <div id="rules-json-status" style="margin-top:10px;font-size:13px;"></div>
-        </div>
-      </section>
+          <div class="columns" id="columns"></div>
+        </section>
+      </main>
     </div>
   </div>
 
-  <!-- Safe Plain-Text Message Reader Modal -->
-  <div class="modal-backdrop" id="reader-modal" role="dialog" aria-modal="true">
-    <div class="modal-card">
+  <!-- Safe Plain-Text Email Reader -->
+  <div class="modal-bg" id="reader-modal">
+    <div class="modal">
       <div class="modal-head">
-        <h3 id="reader-subject">Message</h3>
-        <button type="button" class="btn dark small" id="btn-close-reader">Close</button>
-      </div>
-      <div class="modal-meta">
-        <div id="reader-from"></div>
-        <div id="reader-date" style="font-family:var(--font-mono);"></div>
+        <div>
+          <h3 style="margin:0; font-size:17px;" id="reader-subject"></h3>
+          <div style="font-size:13px; color:#475569; margin-top:4px;" id="reader-meta"></div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:flex-start;">
+          <button type="button" class="btn btn-ghost btn-sm" id="reader-toggle-read">Mark Unread</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="reader-close">Close</button>
+        </div>
       </div>
       <div class="modal-body" id="reader-body"></div>
-      <div class="modal-foot">
-        <button type="button" class="btn dark small" id="btn-toggle-read">Mark Unread</button>
-        <button type="button" class="btn small" id="btn-close-reader-foot">Done</button>
-      </div>
     </div>
   </div>
 
   <script>
-    const state = {
-      presets: [],
-      settings: null,
-      rules: [],
-      dashboard: null,
-      syncState: null,
-      activeMessage: null,
-      searchTimer: null,
+  (() => {
+    const STARTERS = {
+      bills: { name: "Bills & Receipts", keywords: ["invoice", "receipt", "bill", "payment", "statement"], match_mode: "any", color: "teal" },
+      packages: { name: "Packages & Orders", keywords: ["shipped", "tracking", "delivery", "order confirmed", "package"], match_mode: "any", color: "amber" },
+      family: { name: "Family & Friends", keywords: ["dinner", "weekend", "birthday", "photos", "visit"], match_mode: "any", color: "crimson" },
+      work: { name: "Work & Quotes", keywords: ["quote", "estimate", "urgent", "meeting", "schedule"], match_mode: "any", color: "slate" }
     };
+
+    let state = null;
+    let currentView = "inbox";
+    let wizardStep = 1;
+    let selectedProvider = "gmail";
+    let editingRuleId = null;
+    let unreadOnly = false;
+    let openMsg = null;
+    let autoWizardShown = false;
 
     const $ = (id) => document.getElementById(id);
 
-    async function api(path, opts = {}) {
-      const headers = Object.assign(
-        { "X-Requested-With": "WALT-Mail" },
-        opts.body ? { "Content-Type": "application/json" } : {},
-        opts.headers || {}
-      );
-      const res = await fetch(path, Object.assign({}, opts, { headers }));
+    function showBanner(text, tone = "ok") {
+      const b = $("banner");
+      $("banner-text").textContent = text;
+      b.className = "banner show " + tone;
+    }
+
+    function hideBanner() { $("banner").className = "banner"; }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...opts,
+      });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || data.message || ("HTTP " + res.status));
-      }
+      if (!res.ok) throw new Error(data.error || ("Request failed (" + res.status + ")"));
       return data;
     }
 
-    function setBanner(msg, isError = false, meta = "") {
-      const b = $("status-banner");
-      b.classList.toggle("error", Boolean(isError));
-      $("status-text").textContent = msg;
-      if (meta !== null) $("status-meta").textContent = meta;
+    function setView(view) {
+      currentView = view;
+      $("view-inbox").classList.toggle("hidden", view !== "inbox");
+      $("view-setup").classList.toggle("hidden", view !== "setup");
+      $("nav-inbox").classList.toggle("active", view === "inbox");
+      $("nav-setup").classList.toggle("active", view === "setup");
+      $("page-title").textContent = view === "inbox" ? "My Inbox" : "Connect Your Email";
+      $("page-subtitle").textContent = view === "inbox"
+        ? "Your emails, sorted automatically into simple buckets."
+        : "3 quick steps — no tech skills needed.";
     }
 
-    function switchView(viewId) {
-      document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
-      document.querySelectorAll(".nav-btn").forEach((el) => el.classList.remove("active"));
-      const target = $("view-" + viewId);
-      const btn = $("nav-" + viewId);
-      if (target) target.classList.add("active");
-      if (btn) btn.classList.add("active");
+    function setWizardStep(step) {
+      wizardStep = step;
+      [1, 2, 3].forEach((n) => {
+        $("wiz-step-" + n).classList.toggle("hidden", n !== step);
+        const pill = $("pill-" + n);
+        pill.className = "step-pill" + (n === step ? " active" : (n < step ? " done" : ""));
+      });
+      renderPresetGuide();
     }
 
-    function renderProviderHelper(presetId) {
-      const p = state.presets.find((x) => x.id === presetId) || state.presets[0];
+    function getPreset(id) {
+      if (!state || !state.presets) return null;
+      return state.presets.find((p) => p.id === id) || state.presets[0];
+    }
+
+    function renderProviders() {
+      const grid = $("provider-grid");
+      grid.textContent = "";
+      (state.presets || []).forEach((p) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "provider-card" + (p.id === selectedProvider ? " selected" : "");
+        const name = document.createElement("div");
+        name.className = "provider-name";
+        name.textContent = p.label;
+        const hint = document.createElement("div");
+        hint.className = "provider-hint";
+        hint.textContent = p.username_hint;
+        card.appendChild(name);
+        card.appendChild(hint);
+        card.addEventListener("click", () => {
+          selectedProvider = p.id;
+          $("inp-host").value = p.imap_host || "";
+          $("inp-port").value = p.imap_port || 993;
+          $("inp-folder").value = p.default_folder || "INBOX";
+          $("inp-email").placeholder = p.username_hint || "you@example.com";
+          if (p.id === "custom") $("adv-server-details").open = true;
+          renderProviders();
+          setWizardStep(2);
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderPresetGuide() {
+      const p = getPreset(selectedProvider);
       if (!p) return;
-      $("helper-title").textContent = "App Password Guide — " + p.label;
-      const ol = $("helper-steps");
+      $("step2-heading").textContent = "Get your " + p.label + " sign-in code";
+      const link = $("step2-link");
+      if (p.app_password_url && p.app_password_url.startsWith("https://")) {
+        link.href = p.app_password_url;
+        link.textContent = p.app_password_label || "Open App Passwords Page";
+        link.classList.remove("hidden");
+      } else {
+        link.classList.add("hidden");
+      }
+      const ol = $("step2-steps");
       ol.textContent = "";
       (p.steps || []).forEach((s) => {
         const li = document.createElement("li");
         li.textContent = s;
         ol.appendChild(li);
       });
-      const link = $("helper-link");
-      if (p.app_password_url) {
-        link.href = p.app_password_url;
-        link.textContent = p.app_password_label || "Open App Password Settings";
-        link.style.display = "inline-block";
-      } else {
-        link.style.display = "none";
-      }
-      $("helper-notes").textContent = p.notes || "";
-      $("imap-user").placeholder = p.username_hint || "you@example.com";
+      $("step2-note").textContent = p.notes || "";
+      $("inp-email").placeholder = p.username_hint || "you@example.com";
     }
 
-    function applyPresetToFields(presetId) {
-      const p = state.presets.find((x) => x.id === presetId);
-      if (!p) return;
-      if (p.imap_host) $("imap-host").value = p.imap_host;
-      $("imap-port").value = String(p.imap_port || 993);
-      $("imap-folder").value = p.default_folder || "INBOX";
-      renderProviderHelper(presetId);
-    }
+    function renderSidebar() {
+      const settings = state.settings || {};
+      const configured = Boolean(settings.imap_username && settings.has_password);
+      $("sidebar-status").textContent = configured ? settings.imap_username : "Not connected yet";
+      $("sidebar-buckets").textContent = (state.rules || []).length + " buckets";
 
-    function populateSetupForm() {
-      const sel = $("provider-select");
-      sel.textContent = "";
-      state.presets.forEach((p) => {
-        const opt = document.createElement("option");
-        opt.value = p.id;
-        opt.textContent = p.label + (p.imap_host ? " (" + p.imap_host + ")" : "");
-        sel.appendChild(opt);
+      const dash = state.dashboard || {};
+      const totalUnread = dash.total_unread || 0;
+      const badge = $("nav-unread-badge");
+      badge.textContent = String(totalUnread);
+      badge.classList.toggle("hidden", totalUnread === 0);
+
+      const sync = state.sync_state || {};
+      $("last-sync-label").textContent = sync.last_sync_at ? ("Checked " + sync.last_sync_at) : "Not checked yet";
+
+      const list = $("sidebar-mini-list");
+      list.textContent = "";
+      (dash.buckets || []).forEach((b) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mini-item";
+        const left = document.createElement("span");
+        left.style.display = "flex";
+        left.style.alignItems = "center";
+        const dot = document.createElement("span");
+        dot.className = "dot dot-" + (b.rule.color || "teal");
+        const nm = document.createElement("span");
+        nm.textContent = b.rule.name;
+        left.appendChild(dot);
+        left.appendChild(nm);
+        const right = document.createElement("span");
+        right.textContent = b.unread_count > 0 ? (b.unread_count + " new") : String(b.total_count);
+        right.style.fontSize = "12px";
+        right.style.color = b.unread_count > 0 ? "#c9031e" : "#64748b";
+        btn.appendChild(left);
+        btn.appendChild(right);
+        btn.addEventListener("click", () => startEditRule(b.rule));
+        list.appendChild(btn);
       });
-      if (state.settings) {
-        sel.value = state.settings.provider || "gmail";
-        $("imap-user").value = state.settings.imap_user || "";
-        $("imap-host").value = state.settings.imap_host || "";
-        $("imap-port").value = String(state.settings.imap_port || 993);
-        $("imap-folder").value = state.settings.imap_folder || "INBOX";
-        $("max-fetch").value = String(state.settings.max_fetch || 150);
-        $("poll-interval").value = String(state.settings.poll_interval_sec || 300);
-        $("pw-saved-hint").textContent = state.settings.has_password ? "(saved securely on disk — leave blank to keep)" : "(not set yet)";
-        renderProviderHelper(sel.value);
+    }
+
+    function makeMessageCard(m) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "msg-card" + (m.is_read ? "" : " unread");
+      const top = document.createElement("div");
+      top.className = "msg-top";
+      const sender = document.createElement("span");
+      sender.className = "msg-sender";
+      sender.textContent = (m.is_read ? "" : "● ") + (m.sender_name || m.sender_email || "Unknown sender");
+      const dt = document.createElement("span");
+      dt.textContent = m.received_at || "";
+      top.appendChild(sender);
+      top.appendChild(dt);
+
+      const subj = document.createElement("div");
+      subj.className = "msg-subj";
+      subj.textContent = m.subject || "(No subject)";
+
+      const snip = document.createElement("div");
+      snip.className = "msg-snip";
+      snip.textContent = m.snippet || "";
+
+      btn.appendChild(top);
+      btn.appendChild(subj);
+      btn.appendChild(snip);
+      btn.addEventListener("click", () => openMessage(m.id));
+      return btn;
+    }
+
+    function renderColumns() {
+      const container = $("columns");
+      container.textContent = "";
+      const dash = state.dashboard || {};
+
+      (dash.buckets || []).forEach((b) => {
+        const rule = b.rule;
+        const col = document.createElement("div");
+        col.className = "col c-" + (rule.color || "teal");
+
+        const head = document.createElement("div");
+        head.className = "col-head";
+        const top = document.createElement("div");
+        top.className = "col-head-top";
+        const h2 = document.createElement("h2");
+        h2.className = "col-name";
+        h2.textContent = rule.name;
+        const unread = document.createElement("span");
+        unread.className = "col-unread" + (b.unread_count === 0 ? " zero" : "");
+        unread.textContent = b.unread_count + " unread";
+        top.appendChild(h2);
+        top.appendChild(unread);
+        head.appendChild(top);
+
+        const kws = document.createElement("div");
+        kws.className = "col-keywords";
+        (rule.keywords || []).forEach((k) => {
+          const span = document.createElement("span");
+          span.className = "kw-tag";
+          span.textContent = k;
+          kws.appendChild(span);
+        });
+        if (rule.sender_filter) {
+          const sf = document.createElement("span");
+          sf.className = "kw-tag";
+          sf.textContent = "from: " + rule.sender_filter;
+          kws.appendChild(sf);
+        }
+        head.appendChild(kws);
+
+        const acts = document.createElement("div");
+        acts.className = "col-actions";
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn btn-ghost btn-sm";
+        editBtn.textContent = "Edit";
+        editBtn.addEventListener("click", () => startEditRule(rule));
+
+        const readBtn = document.createElement("button");
+        readBtn.type = "button";
+        readBtn.className = "btn btn-ghost btn-sm";
+        readBtn.textContent = "Mark All Read";
+        readBtn.disabled = b.unread_count === 0;
+        readBtn.addEventListener("click", async () => {
+          await api("/api/buckets/" + encodeURIComponent(rule.id) + "/read", { method: "POST", body: "{}" });
+          await refreshState();
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-ghost btn-sm";
+        delBtn.textContent = "Remove";
+        delBtn.addEventListener("click", async () => {
+          await api("/api/rules/" + encodeURIComponent(rule.id), { method: "DELETE" });
+          showBanner('Removed bucket "' + rule.name + '".');
+          await refreshState();
+        });
+
+        acts.appendChild(editBtn);
+        acts.appendChild(readBtn);
+        acts.appendChild(delBtn);
+        head.appendChild(acts);
+        col.appendChild(head);
+
+        const list = document.createElement("div");
+        list.className = "msg-list";
+        if (!b.messages || b.messages.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-col";
+          empty.textContent = "No emails in this bucket yet.";
+          list.appendChild(empty);
+        } else {
+          b.messages.forEach((m) => list.appendChild(makeMessageCard(m)));
+        }
+        col.appendChild(list);
+        container.appendChild(col);
+      });
+
+      // Everything Else (unmatched)
+      const otherCol = document.createElement("div");
+      otherCol.className = "col c-other";
+      const oHead = document.createElement("div");
+      oHead.className = "col-head";
+      const oTop = document.createElement("div");
+      oTop.className = "col-head-top";
+      const oh2 = document.createElement("h2");
+      oh2.className = "col-name";
+      oh2.textContent = "Everything Else";
+      const oCount = document.createElement("span");
+      oCount.className = "col-unread zero";
+      oCount.textContent = String((dash.unmatched || []).length);
+      oTop.appendChild(oh2);
+      oTop.appendChild(oCount);
+      oHead.appendChild(oTop);
+      otherCol.appendChild(oHead);
+
+      const oList = document.createElement("div");
+      oList.className = "msg-list";
+      if (!dash.unmatched || dash.unmatched.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-col";
+        empty.textContent = "All caught up! Everything is sorted into your buckets.";
+        oList.appendChild(empty);
+      } else {
+        dash.unmatched.forEach((m) => oList.appendChild(makeMessageCard(m)));
       }
+      otherCol.appendChild(oList);
+      container.appendChild(otherCol);
     }
 
     function startEditRule(rule) {
-      $("edit-rule-id").value = rule.id;
-      $("keyword-bar-title").textContent = "Edit Bucket: " + rule.name;
-      $("btn-save-rule").textContent = "Save Bucket";
-      $("btn-cancel-edit").style.display = "inline-block";
-      $("rule-name").value = rule.name || "";
-      $("rule-keywords").value = (rule.keywords || []).join(", ");
-      $("rule-mode").value = rule.match_mode || "any";
-      $("rule-sender").value = rule.sender_filter || "";
-      $("rule-exclude").value = (rule.exclude_keywords || []).join(", ");
-      $("rule-search-in").value = rule.search_in || "both";
-      $("rule-color").value = rule.color || "teal";
-      $("rule-name").focus();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      editingRuleId = rule.id;
+      $("bar-title").textContent = 'Editing "' + rule.name + '"';
+      $("r-name").value = rule.name || "";
+      $("r-keywords").value = (rule.keywords || []).join(", ");
+      $("r-sender").value = rule.sender_filter || "";
+      $("r-mode").value = rule.match_mode || "any";
+      $("r-exclude").value = (rule.exclude_keywords || []).join(", ");
+      $("r-color").value = rule.color || "teal";
+      $("btn-save-rule").textContent = "Save Changes";
+      $("btn-cancel-edit").classList.remove("hidden");
+      if (rule.sender_filter || rule.match_mode === "all" || (rule.exclude_keywords || []).length > 0) {
+        $("more-options").classList.remove("hidden");
+      }
+      setView("inbox");
+      $("r-name").focus();
     }
 
     function resetRuleForm() {
-      $("edit-rule-id").value = "";
-      $("keyword-bar-title").textContent = "Add Keyword Bucket";
-      $("btn-save-rule").textContent = "Add Bucket";
-      $("btn-cancel-edit").style.display = "none";
-      $("keyword-bar-form").reset();
-      $("rule-mode").value = "any";
-      $("rule-search-in").value = "both";
-      $("rule-color").value = "teal";
+      editingRuleId = null;
+      $("bar-title").textContent = "Add a New Bucket";
+      $("r-name").value = "";
+      $("r-keywords").value = "";
+      $("r-sender").value = "";
+      $("r-mode").value = "any";
+      $("r-exclude").value = "";
+      $("r-color").value = "teal";
+      $("btn-save-rule").textContent = "+ Add Bucket";
+      $("btn-cancel-edit").classList.add("hidden");
     }
 
-    function formatShortDate(iso) {
-      if (!iso) return "";
-      return iso.replace("T", " ").replace("Z", "").slice(0, 16);
-    }
-
-    function renderBuckets() {
-      const grid = $("buckets-grid");
-      grid.textContent = "";
-      const dash = state.dashboard;
-      if (!dash) return;
-
-      $("nav-unread-count").textContent = String(dash.total_unread || 0);
-      $("totals-summary").textContent =
-        `${dash.total_messages} synced emails · ${dash.total_unread} unread · ${state.rules.length} active rules`;
-
-      (dash.buckets || []).forEach((bucket) => {
-        const col = document.createElement("article");
-        col.className = "bucket-col accent-" + (bucket.color || "teal");
-
-        const head = document.createElement("div");
-        head.className = "bucket-head";
-
-        const top = document.createElement("div");
-        top.className = "bucket-head-top";
-
-        const title = document.createElement("h3");
-        title.className = "bucket-name";
-        title.textContent = bucket.name;
-
-        const badge = document.createElement("span");
-        badge.className = "unread-badge" + (bucket.unread_count === 0 ? " zero" : "");
-        badge.textContent = bucket.unread_count + " unread";
-
-        top.appendChild(title);
-        top.appendChild(badge);
-        head.appendChild(top);
-
-        const meta = document.createElement("div");
-        meta.className = "bucket-meta";
-        const parts = [];
-        parts.push(bucket.total_count + " total");
-        if (!bucket.system) {
-          parts.push("Match " + String(bucket.match_mode || "any").toUpperCase());
-          if (bucket.keywords && bucket.keywords.length) {
-            parts.push("Keywords: " + bucket.keywords.join(", "));
-          }
-          if (bucket.sender_filter) {
-            parts.push("Sender: " + bucket.sender_filter);
-          }
-        } else {
-          parts.push("Emails not matching any custom bucket");
-        }
-        meta.textContent = parts.join(" · ");
-        head.appendChild(meta);
-
-        const acts = document.createElement("div");
-        acts.className = "bucket-actions";
-
-        if (bucket.unread_count > 0) {
-          const markBtn = document.createElement("button");
-          markBtn.type = "button";
-          markBtn.className = "btn dark small";
-          markBtn.textContent = "Mark All Read";
-          markBtn.onclick = async () => {
-            await api("/api/buckets/" + encodeURIComponent(bucket.id) + "/read", { method: "POST" });
-            await refreshState();
-          };
-          acts.appendChild(markBtn);
-        }
-
-        if (!bucket.system) {
-          const editBtn = document.createElement("button");
-          editBtn.type = "button";
-          editBtn.className = "btn dark small";
-          editBtn.textContent = "Edit Keywords";
-          editBtn.onclick = () => startEditRule(bucket);
-          acts.appendChild(editBtn);
-
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "btn dark small";
-          delBtn.textContent = "Delete";
-          delBtn.onclick = async () => {
-            if (!window.confirm("Delete bucket '" + bucket.name + "'? Emails remain stored locally.")) return;
-            await api("/api/rules/" + encodeURIComponent(bucket.id), { method: "DELETE" });
-            if ($("edit-rule-id").value === bucket.id) resetRuleForm();
-            await refreshState();
-          };
-          acts.appendChild(delBtn);
-        }
-
-        if (acts.childNodes.length) head.appendChild(acts);
-        col.appendChild(head);
-
-        const body = document.createElement("div");
-        body.className = "bucket-body";
-
-        if (!bucket.messages || !bucket.messages.length) {
-          const empty = document.createElement("div");
-          empty.className = "bucket-empty";
-          empty.textContent = bucket.total_count > 0 ? "No emails match your current search/filter." : "No matching emails in this bucket yet.";
-          body.appendChild(empty);
-        } else {
-          bucket.messages.forEach((m) => {
-            const card = document.createElement("div");
-            card.className = "mail-card" + (m.is_read ? "" : " unread");
-            card.onclick = () => openMessageReader(m.id);
-
-            const mtop = document.createElement("div");
-            mtop.className = "mail-top";
-            const sender = document.createElement("span");
-            sender.className = "mail-sender";
-            sender.textContent = m.sender_name || m.sender_email || "Unknown";
-            const dt = document.createElement("span");
-            dt.className = "mail-date";
-            dt.textContent = formatShortDate(m.received_at);
-            mtop.appendChild(sender);
-            mtop.appendChild(dt);
-
-            const subj = document.createElement("div");
-            subj.className = "mail-subject";
-            subj.textContent = (m.is_read ? "" : "[UNREAD] ") + (m.subject || "(No subject)");
-
-            const snip = document.createElement("div");
-            snip.className = "mail-snippet";
-            snip.textContent = m.snippet || "";
-
-            card.appendChild(mtop);
-            card.appendChild(subj);
-            card.appendChild(snip);
-
-            if (m.matched_keywords && m.matched_keywords.length) {
-              const hits = document.createElement("div");
-              hits.className = "mail-hits";
-              hits.textContent = "Matched: " + m.matched_keywords.join(", ");
-              card.appendChild(hits);
-            }
-            body.appendChild(card);
-          });
-        }
-
-        col.appendChild(body);
-        grid.appendChild(col);
-      });
-    }
-
-    async function openMessageReader(msgId) {
-      const msg = await api("/api/messages/" + encodeURIComponent(msgId));
-      state.activeMessage = msg;
+    async function openMessage(id) {
+      const msg = await api("/api/messages/" + id);
+      openMsg = msg;
       $("reader-subject").textContent = msg.subject || "(No subject)";
-      $("reader-from").textContent = "From: " + (msg.sender_name ? msg.sender_name + " <" + msg.sender_email + ">" : msg.sender_email);
-      $("reader-date").textContent = formatShortDate(msg.received_at);
-      $("reader-body").textContent = msg.body_text || "(Empty message body)";
-      $("btn-toggle-read").textContent = msg.is_read ? "Mark Unread" : "Mark Read";
+      $("reader-meta").textContent = (msg.sender_name ? msg.sender_name + " <" + msg.sender_email + ">" : msg.sender_email) + "  •  " + (msg.received_at || "");
+      $("reader-body").textContent = msg.body_text || msg.snippet || "";
+      $("reader-toggle-read").textContent = "Mark Unread";
       $("reader-modal").classList.add("open");
       if (!msg.is_read) {
-        await api("/api/messages/" + encodeURIComponent(msgId) + "/read", {
-          method: "POST",
-          body: JSON.stringify({ is_read: true }),
-        });
-        state.activeMessage.is_read = true;
-        $("btn-toggle-read").textContent = "Mark Unread";
+        await api("/api/messages/" + id + "/read", { method: "POST", body: JSON.stringify({ is_read: true }) });
+        openMsg.is_read = true;
         await refreshState();
       }
     }
 
     async function refreshState() {
-      const q = encodeURIComponent($("search-input").value || "");
-      const unread = $("unread-only").checked ? "1" : "0";
-      const data = await api(`/api/state?q=${q}&unread=${unread}`);
-      state.presets = data.presets || [];
-      state.settings = data.settings || {};
-      state.rules = data.rules || [];
-      state.dashboard = data.dashboard || {};
-      state.syncState = data.sync_state || {};
-      $("rules-path-label").textContent = data.rules_path || "rules.json";
-      $("rules-json-editor").value = JSON.stringify({ schema_version: 1, rules: state.rules }, null, 2);
-      populateSetupForm();
-      renderBuckets();
+      const q = encodeURIComponent($("search-box").value.trim());
+      const u = unreadOnly ? "1" : "0";
+      state = await api("/api/state?q=" + q + "&unread=" + u);
+      const s = state.settings || {};
+      selectedProvider = s.provider || "gmail";
+      $("inp-email").value = s.imap_username || "";
+      $("inp-host").value = s.imap_host || (getPreset(selectedProvider)?.imap_host || "");
+      $("inp-port").value = s.imap_port || 993;
+      $("inp-folder").value = s.imap_folder || "INBOX";
+      $("pass-help").textContent = s.has_password
+        ? "A sign-in code is already saved on this computer. Leave blank to keep it, or paste a new one to replace it."
+        : "Spaces do not matter — we clean them up automatically.";
+      $("json-editor").value = JSON.stringify({ schema_version: 1, rules: state.rules || [] }, null, 2);
 
-      if (state.syncState.last_error) {
-        setBanner("Sync error: " + state.syncState.last_error, true, "Last checked: " + formatShortDate(state.syncState.last_sync_at));
-      } else if (state.settings.imap_user && state.settings.has_password) {
-        const last = state.syncState.last_sync_at ? "Last refresh: " + formatShortDate(state.syncState.last_sync_at) : "Ready to refresh";
-        setBanner("Connected mailbox: " + state.settings.imap_user + " (" + state.settings.imap_host + ")", false, last);
-      } else {
-        setBanner("No mailbox connected yet — open Mailbox Setup to pick Gmail, Yahoo, Outlook, or GMX and paste an App Password.", false, "Local offline mode");
+      renderProviders();
+      renderPresetGuide();
+      renderSidebar();
+      renderColumns();
+
+      // First-run magic: if no email is connected yet, greet them with the 3-step guided wizard automatically
+      if (!autoWizardShown && (!s.imap_username || !s.has_password)) {
+        autoWizardShown = true;
+        setView("setup");
+        setWizardStep(1);
       }
     }
 
-    async function triggerRefresh() {
-      const btn = $("btn-refresh");
-      btn.disabled = true;
-      btn.textContent = "Refreshing...";
-      try {
-        const res = await api("/api/sync", { method: "POST" });
-        setBanner(res.message || "Refresh complete.", !res.ok, "Imported: " + (res.imported || 0));
-        await refreshState();
-      } catch (err) {
-        setBanner("Refresh failed: " + err.message, true, "");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Refresh Inbox";
-      }
-    }
-
-    function collectSetupPayload() {
-      return {
-        provider: $("provider-select").value,
-        imap_user: $("imap-user").value.trim(),
-        app_password: $("imap-password").value.trim() || undefined,
-        imap_host: $("imap-host").value.trim(),
-        imap_port: Number($("imap-port").value || 993),
-        imap_folder: $("imap-folder").value.trim() || "INBOX",
-        max_fetch: Number($("max-fetch").value || 150),
-        poll_interval_sec: Number($("poll-interval").value || 300),
-      };
-    }
-
-    // Event bindings
-    document.querySelectorAll(".nav-btn").forEach((b) => {
-      b.addEventListener("click", () => switchView(b.dataset.view));
-    });
-    $("btn-open-setup").addEventListener("click", () => switchView("setup"));
-    $("btn-refresh").addEventListener("click", triggerRefresh);
-    $("provider-select").addEventListener("change", (e) => applyPresetToFields(e.target.value));
+    // Wire events
+    $("nav-inbox").addEventListener("click", () => setView("inbox"));
+    $("nav-setup").addEventListener("click", () => { setView("setup"); setWizardStep(1); });
+    $("btn-skip-setup").addEventListener("click", () => setView("inbox"));
+    $("btn-to-step-2").addEventListener("click", () => setWizardStep(2));
+    $("btn-back-1").addEventListener("click", () => setWizardStep(1));
+    $("btn-to-step-3").addEventListener("click", () => setWizardStep(3));
+    $("btn-back-2").addEventListener("click", () => setWizardStep(2));
+    $("banner-close").addEventListener("click", hideBanner);
+    $("btn-toggle-more").addEventListener("click", () => $("more-options").classList.toggle("hidden"));
     $("btn-cancel-edit").addEventListener("click", resetRuleForm);
 
-    $("search-input").addEventListener("input", () => {
-      clearTimeout(state.searchTimer);
-      state.searchTimer = setTimeout(refreshState, 200);
+    $("btn-unread-filter").addEventListener("click", async () => {
+      unreadOnly = !unreadOnly;
+      $("btn-unread-filter").className = unreadOnly ? "btn btn-crimson btn-sm" : "btn btn-ghost btn-sm";
+      await refreshState();
     });
-    $("unread-only").addEventListener("change", refreshState);
 
-    $("keyword-bar-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const editId = $("edit-rule-id").value.trim();
-      const payload = {
-        name: $("rule-name").value.trim(),
-        keywords: $("rule-keywords").value,
-        match_mode: $("rule-mode").value,
-        sender_filter: $("rule-sender").value.trim(),
-        exclude_keywords: $("rule-exclude").value,
-        search_in: $("rule-search-in").value,
-        color: $("rule-color").value,
-        enabled: true,
-      };
+    let searchTimer = null;
+    $("search-box").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(refreshState, 180);
+    });
+
+    $("btn-connect-now").addEventListener("click", async () => {
+      const btn = $("btn-connect-now");
+      btn.disabled = true;
+      btn.textContent = "Connecting...";
       try {
-        if (editId) {
-          await api("/api/rules/" + encodeURIComponent(editId), { method: "PUT", body: JSON.stringify(payload) });
-          setBanner("Updated bucket '" + payload.name + "' and re-classified messages.", false, "");
+        const payload = {
+          provider: selectedProvider,
+          imap_host: $("inp-host").value.trim(),
+          imap_port: Number($("inp-port").value) || 993,
+          imap_folder: $("inp-folder").value.trim() || "INBOX",
+          imap_username: $("inp-email").value.trim(),
+          app_password: $("inp-pass").value.trim(),
+        };
+        await api("/api/settings", { method: "POST", body: JSON.stringify(payload) });
+        const test = await api("/api/settings/test", { method: "POST", body: JSON.stringify(payload) });
+        if (!test.ok) {
+          showBanner(test.error || "Could not sign in — double-check your email and 16-letter app password.", "err");
+          return;
+        }
+        $("inp-pass").value = "";
+        await api("/api/sync", { method: "POST", body: "{}" });
+        await refreshState();
+        setView("inbox");
+        showBanner("All set! Your email is connected and sorted into your buckets.");
+      } catch (err) {
+        showBanner(err.message, "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Connect & Check My Mail";
+      }
+    });
+
+    $("btn-refresh").addEventListener("click", async () => {
+      const btn = $("btn-refresh");
+      btn.disabled = true;
+      btn.textContent = "Checking mail...";
+      try {
+        const res = await api("/api/sync", { method: "POST", body: "{}" });
+        await refreshState();
+        if (res.ok) {
+          showBanner("Inbox updated! " + (res.imported || 0) + " new emails pulled in.");
+        } else {
+          showBanner(res.error || "Connect your email first using the Connect Email button.", "err");
+        }
+      } catch (err) {
+        showBanner(err.message, "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Check for New Mail";
+      }
+    });
+
+    $("rule-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const payload = {
+          name: $("r-name").value.trim(),
+          keywords: $("r-keywords").value,
+          sender_filter: $("r-sender").value.trim(),
+          match_mode: $("r-mode").value,
+          exclude_keywords: $("r-exclude").value,
+          color: $("r-color").value,
+        };
+        if (editingRuleId) {
+          await api("/api/rules/" + encodeURIComponent(editingRuleId), { method: "PUT", body: JSON.stringify(payload) });
+          showBanner('Updated bucket "' + payload.name + '".');
         } else {
           await api("/api/rules", { method: "POST", body: JSON.stringify(payload) });
-          setBanner("Added bucket '" + payload.name + "' and re-classified messages.", false, "");
+          showBanner('Added bucket "' + payload.name + '" and sorted your emails!');
         }
         resetRuleForm();
         await refreshState();
       } catch (err) {
-        setBanner("Bucket error: " + err.message, true, "");
+        showBanner(err.message, "err");
       }
     });
 
-    $("btn-test-imap").addEventListener("click", async () => {
-      $("setup-result").textContent = "Testing IMAP4-SSL login...";
-      try {
-        const res = await api("/api/settings/test", { method: "POST", body: JSON.stringify(collectSetupPayload()) });
-        $("setup-result").textContent = (res.ok ? "OK: " : "Failed: ") + res.message;
-      } catch (err) {
-        $("setup-result").textContent = "Error: " + err.message;
-      }
-    });
-
-    $("setup-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        await api("/api/settings", { method: "POST", body: JSON.stringify(collectSetupPayload()) });
-        $("imap-password").value = "";
-        $("setup-result").textContent = "Settings saved securely.";
-        await refreshState();
-      } catch (err) {
-        $("setup-result").textContent = "Save failed: " + err.message;
-      }
-    });
-
-    $("btn-save-and-sync").addEventListener("click", async () => {
-      try {
-        await api("/api/settings", { method: "POST", body: JSON.stringify(collectSetupPayload()) });
-        $("imap-password").value = "";
-        switchView("buckets");
-        await triggerRefresh();
-      } catch (err) {
-        $("setup-result").textContent = "Save failed: " + err.message;
-      }
-    });
-
-    $("btn-format-json").addEventListener("click", () => {
-      try {
-        const parsed = JSON.parse($("rules-json-editor").value);
-        $("rules-json-editor").value = JSON.stringify(parsed, null, 2);
-        $("rules-json-status").textContent = "JSON formatted.";
-      } catch (err) {
-        $("rules-json-status").textContent = "Invalid JSON: " + err.message;
-      }
+    document.querySelectorAll(".starter-chip").forEach((chip) => {
+      chip.addEventListener("click", async () => {
+        const tpl = STARTERS[chip.dataset.tpl];
+        if (!tpl) return;
+        try {
+          await api("/api/rules", { method: "POST", body: JSON.stringify(tpl) });
+          showBanner('Added "' + tpl.name + '" bucket!');
+          await refreshState();
+        } catch (err) {
+          showBanner(err.message, "err");
+        }
+      });
     });
 
     $("btn-save-json").addEventListener("click", async () => {
       try {
-        const parsed = JSON.parse($("rules-json-editor").value);
-        const rulesArr = Array.isArray(parsed) ? parsed : parsed.rules;
-        if (!Array.isArray(rulesArr)) throw new Error("Expected a JSON array or {\"rules\": [...]}");
-        await api("/api/rules/bulk", { method: "PUT", body: JSON.stringify({ rules: rulesArr }) });
-        $("rules-json-status").textContent = "Saved rules.json and re-classified all emails.";
+        const parsed = JSON.parse($("json-editor").value);
+        const list = Array.isArray(parsed) ? parsed : parsed.rules;
+        await api("/api/rules/bulk", { method: "PUT", body: JSON.stringify({ rules: list }) });
+        showBanner("Saved rules.json and re-sorted your inbox.");
         await refreshState();
       } catch (err) {
-        $("rules-json-status").textContent = "Error: " + err.message;
+        showBanner("JSON error: " + err.message, "err");
       }
     });
 
-    const closeModal = () => $("reader-modal").classList.remove("open");
-    $("btn-close-reader").addEventListener("click", closeModal);
-    $("btn-close-reader-foot").addEventListener("click", closeModal);
-    $("reader-modal").addEventListener("click", (e) => { if (e.target === $("reader-modal")) closeModal(); });
-    $("btn-toggle-read").addEventListener("click", async () => {
-      if (!state.activeMessage) return;
-      const nextRead = !state.activeMessage.is_read;
-      await api("/api/messages/" + encodeURIComponent(state.activeMessage.id) + "/read", {
-        method: "POST",
-        body: JSON.stringify({ is_read: nextRead }),
-      });
-      state.activeMessage.is_read = nextRead;
-      $("btn-toggle-read").textContent = nextRead ? "Mark Unread" : "Mark Read";
+    $("reader-close").addEventListener("click", () => $("reader-modal").classList.remove("open"));
+    $("reader-modal").addEventListener("click", (e) => {
+      if (e.target === $("reader-modal")) $("reader-modal").classList.remove("open");
+    });
+    $("reader-toggle-read").addEventListener("click", async () => {
+      if (!openMsg) return;
+      const next = !openMsg.is_read;
+      await api("/api/messages/" + openMsg.id + "/read", { method: "POST", body: JSON.stringify({ is_read: next }) });
+      openMsg.is_read = next;
+      $("reader-toggle-read").textContent = next ? "Mark Unread" : "Mark Read";
       await refreshState();
     });
 
-    refreshState().catch((err) => setBanner("Failed to load WALT Mail: " + err.message, true, ""));
+    refreshState().catch((err) => showBanner(err.message, "err"));
+  })();
   </script>
 </body>
 </html>

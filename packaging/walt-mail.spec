@@ -1,6 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller --onedir build spec for WALT Mail (Windows, macOS, Linux)."""
+"""PyInstaller --onedir build spec for WALT Mail (Windows, macOS .app, Linux)."""
+
 from pathlib import Path
+import sys
 
 ROOT = Path(SPECPATH).parent
 
@@ -11,13 +13,23 @@ a = Analysis(
     datas=[
         (str(ROOT / "walt_mail" / "brand"), "walt_mail/brand"),
     ],
-    hiddenimports=["walt_mail", "walt_mail.presets", "walt_mail.rules", "walt_mail.store", "walt_mail.imap_sync", "walt_mail.ui", "walt_mail.server"],
+    hiddenimports=[
+        "walt_mail",
+        "walt_mail.presets",
+        "walt_mail.rules",
+        "walt_mail.store",
+        "walt_mail.imap_sync",
+        "walt_mail.ui",
+        "walt_mail.server",
+    ],
     hookspath=[],
     runtime_hooks=[],
     excludes=["tkinter", "unittest", "test"],
     noarchive=False,
 )
+
 pyz = PYZ(a.pure)
+
 exe = EXE(
     pyz,
     a.scripts,
@@ -30,6 +42,7 @@ exe = EXE(
     upx=False,
     console=False,
 )
+
 coll = COLLECT(
     exe,
     a.binaries,
@@ -38,3 +51,10 @@ coll = COLLECT(
     upx=False,
     name="WALT-Mail",
 )
+
+if sys.platform == "darwin":
+    app = BUNDLE(
+        coll,
+        name="WALT Mail.app",
+        bundle_identifier="com.tomeygeneral.waltmail",
+    )
