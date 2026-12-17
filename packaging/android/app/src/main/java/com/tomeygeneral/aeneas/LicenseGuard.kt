@@ -41,7 +41,7 @@ class LicenseGuard(private val context: Context) {
 
         // Paste your Gumroad Product ID(s) here before publishing to Google Play / APK release.
         val GUMROAD_PRODUCT_IDS: Map<String, String> = mapOf(
-            "aeneas_standalone" to "",
+            "aeneas_standalone" to "-UQskYLewFDnE5Sm17GsyA==",
             "complete_suite" to "fp-4_o-iAw3HhV2jhskIKw==",
         )
 
