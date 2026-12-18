@@ -1,0 +1,25 @@
+app-id: com.tomeygeneral.aeneas
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: aeneas
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --talk-name=org.freedesktop.portal.Desktop
+  - --persist=.local/share/aeneas
+modules:
+  - name: aeneas
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/bin /app/share/aeneas /app/share/applications /app/share/metainfo /app/share/icons/hicolor/256x256/apps
+      - cp -r aeneas packaging/aeneas_desktop.py /app/share/aeneas/
+      - install -Dm755 packaging/linux/aeneas-linux-launcher.sh /app/bin/aeneas
+      - install -Dm644 aeneas/brand/aeneas.png /app/share/icons/hicolor/256x256/apps/com.tomeygeneral.aeneas.png
+      - sed 's|^Exec=.*|Exec=aeneas %u|' packaging/linux/com.tomeygeneral.aeneas.desktop > /app/share/applications/com.tomeygeneral.aeneas.desktop
+      - install -Dm644 packaging/linux/com.tomeygeneral.aeneas.metainfo.xml /app/share/metainfo/com.tomeygeneral.aeneas.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..

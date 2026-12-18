@@ -209,6 +209,39 @@ def make_handler(app: AeneasApp):
             if path in ("/", "/index.html"):
                 self._send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", AENEAS_HTML.encode("utf-8"))
                 return
+            if path == "/manifest.webmanifest":
+                manifest = {
+                    "id": "com.tomeygeneral.aeneas",
+                    "name": "AENEAS — Automated Email Navigation, Extraction And Sorting",
+                    "short_name": "AENEAS",
+                    "description": "Local-first IMAP keyword-bucket email organizer by Tomey General Company, LLC.",
+                    "start_url": "/",
+                    "scope": "/",
+                    "display": "standalone",
+                    "display_override": ["window-controls-overlay", "standalone"],
+                    "background_color": "#d8001b",
+                    "theme_color": "#d8001b",
+                    "icons": [
+                        {"src": "/brand/aeneas.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                        {"src": "/brand/aeneas.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+                    ],
+                }
+                self._send_bytes(
+                    HTTPStatus.OK,
+                    "application/manifest+json; charset=utf-8",
+                    json.dumps(manifest).encode("utf-8"),
+                )
+                return
+            if path == "/sw.js":
+                sw_body = (
+                    "const C='aeneas-v1';self.addEventListener('install',()=>self.skipWaiting());"
+                    "self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));"
+                    "self.addEventListener('fetch',e=>{const u=new URL(e.request.url);"
+                    "if(u.pathname.startsWith('/api/')||e.request.method!=='GET')return;"
+                    "e.respondWith(fetch(e.request));});"
+                )
+                self._send_bytes(HTTPStatus.OK, "application/javascript; charset=utf-8", sw_body.encode("utf-8"))
+                return
 
             if path.startswith("/brand/"):
                 fname = Path(path).name

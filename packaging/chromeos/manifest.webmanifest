@@ -1,0 +1,28 @@
+{
+  "id": "com.tomeygeneral.aeneas",
+  "name": "AENEAS — Automated Email Navigation, Extraction And Sorting",
+  "short_name": "AENEAS",
+  "description": "Local-first IMAP keyword-bucket email organizer by Tomey General Company, LLC.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#d8001b",
+  "theme_color": "#d8001b",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/brand/aeneas.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/aeneas.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

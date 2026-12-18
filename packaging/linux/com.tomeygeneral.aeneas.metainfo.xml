@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.tomeygeneral.aeneas</id>
+  <name>AENEAS</name>
+  <summary>Automated Email Navigation, Extraction And Sorting</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <developer id="com.tomeygeneral">
+    <name>Tomey General Company, LLC</name>
+  </developer>
+  <description>
+    <p>
+      AENEAS is a standalone, local-first IMAP email organizer built by Tomey General Company, LLC.
+      Connect Gmail, Yahoo, Outlook, GMX, iCloud, or any custom IMAP account in three guided steps,
+      then automatically sort your inbox into custom keyword buckets with unread badges and instant refresh.
+    </p>
+    <p>
+      All mail headers, rules, and credentials stay encrypted locally on your machine with zero cloud tracking.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.tomeygeneral.aeneas.desktop</launchable>
+  <url type="homepage">https://github.com/TomeyGeneralCompany/AENEAS</url>
+  <categories>
+    <category>Network</category>
+    <category>Email</category>
+    <category>Office</category>
+  </categories>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="1.0.0" date="2026-04-01">
+      <description>
+        <p>Initial release with guided IMAP setup, custom keyword buckets, and local-first storage.</p>
+      </description>
+    </release>
+  </releases>
+</component>

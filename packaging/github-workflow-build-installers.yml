@@ -1,4 +1,4 @@
-name: Build AENEAS Installers (All 5 Platforms)
+name: Build AENEAS Installers (All 6 Platforms)
 
 on:
   workflow_dispatch:
@@ -25,16 +25,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install PyInstaller
-        run: python -m pip install pyinstaller
-      - name: Bundle AENEAS.exe
-        run: pyinstaller packaging/aeneas.spec --noconfirm
-      - name: Build Windows Setup Installer (Inno Setup)
-        run: iscc packaging\windows\aeneas.iss
+      - name: Build Windows Setup (.exe) and Portable (.zip)
+        shell: pwsh
+        run: .\packaging\windows\build-windows.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: AENEAS-Windows-Installer
-          path: artifacts/*.exe
+          path: |
+            artifacts/AENEAS-Windows-*.exe
+            artifacts/AENEAS-Windows-*.zip
 
   build-macos:
     needs: test
@@ -45,29 +44,43 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install PyInstaller
-        run: python -m pip install pyinstaller
-      - name: Bundle AENEAS.app
-        run: pyinstaller packaging/aeneas.spec --noconfirm
-      - name: Package macOS zip
-        run: |
-          mkdir -p artifacts
-          ditto -c -k --sequesterRsrc --keepParent "dist/AENEAS.app" "artifacts/AENEAS-macOS.zip"
+        run: python3 -m pip install pyinstaller
+      - name: Build macOS AENEAS.app, .dmg, and .zip
+        run: ./packaging/macos/build-macos.sh
       - uses: actions/upload-artifact@v4
         with:
           name: AENEAS-macOS-App
-          path: artifacts/*.zip
+          path: |
+            artifacts/AENEAS-macOS-*.dmg
+            artifacts/AENEAS-macOS-*.zip
 
-  build-linux-deb:
+  build-linux:
     needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build Debian / ChromeOS .deb
-        run: ./packaging/build-deb.sh
+      - name: Build Linux .deb and portable AppDir tarball
+        run: ./packaging/linux/build-linux.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AENEAS-Linux-ChromeOS-Deb
-          path: artifacts/*.deb
+          name: AENEAS-Linux-Packages
+          path: |
+            artifacts/AENEAS-Linux-*.deb
+            artifacts/AENEAS-Linux-*.tar.gz
+
+  build-chromeos:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ChromeOS Crostini .deb and PWA bundle
+        run: ./packaging/chromeos/build-chromeos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AENEAS-ChromeOS-Packages
+          path: |
+            artifacts/AENEAS-ChromeOS-*.deb
+            artifacts/AENEAS-ChromeOS-PWA-*.zip
 
   build-android:
     needs: test

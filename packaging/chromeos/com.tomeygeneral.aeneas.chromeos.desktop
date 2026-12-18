@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=AENEAS
+GenericName=Email Organizer
+Comment=Automated Email Navigation, Extraction And Sorting for ChromeOS
+Exec=/usr/local/bin/aeneas-chromeos %u
+Icon=com.tomeygeneral.aeneas
+Terminal=false
+Categories=Network;Email;Office;
+Keywords=email;imap;inbox;chromeos;chromebook;sorting;buckets;
+StartupNotify=true
+StartupWMClass=aeneas-chromeos
+X-ChromeOS-App=true

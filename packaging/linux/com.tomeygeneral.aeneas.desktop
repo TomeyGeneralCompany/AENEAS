@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=AENEAS
+GenericName=Email Organizer
+Comment=Automated Email Navigation, Extraction And Sorting
+Exec=/usr/local/bin/aeneas %u
+Icon=com.tomeygeneral.aeneas
+Terminal=false
+Categories=Network;Email;Office;
+Keywords=email;imap;inbox;sorting;buckets;mail;tomey;
+StartupNotify=true
+StartupWMClass=AENEAS

@@ -1,0 +1,13 @@
+[Unit]
+Description=AENEAS Local IMAP Inbox Organizer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/aeneas --no-browser
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

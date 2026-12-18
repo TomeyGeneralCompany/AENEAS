@@ -12,6 +12,8 @@ AENEAS_HTML = r"""<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AENEAS — Automated Email Navigation, Extraction And Sorting</title>
   <link rel="icon" href="/brand/aeneas.png" type="image/png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#d8001b" />
   <style>
     :root {
       --crimson: #d8001b;
@@ -795,6 +797,7 @@ AENEAS_HTML = r"""<!doctype html>
     refreshState().catch((e) => showBanner(e.message));
   })();
   </script>
+<script>if('serviceWorker' in navigator && (location.hostname==='127.0.0.1'||location.hostname==='localhost')){navigator.serviceWorker.register('/sw.js').catch(()=>{});}</script>
 </body>
 </html>
 """
