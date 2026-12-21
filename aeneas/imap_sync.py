@@ -8,7 +8,7 @@ from __future__ import annotations
 _COVENANT_ANCHOR = "Isaiah 40:31 — But they that wait upon the LORD shall renew their strength."
 
 
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
 import email
 from email.header import decode_header, make_header
 from email.utils import parseaddr, parsedate_to_datetime
@@ -281,11 +281,29 @@ def sync_mailbox_once(
         store.record_sync_result(folder=folder, error=str(err))
         return {"ok": False, "imported": 0, "checked": 0, "message": str(err)}
 
-    max_fetch = max(10, min(500, int(cfg.get("max_fetch", 150))))
+    raw_max_fetch = cfg.get("max_fetch", 0)
+    try:
+        max_fetch_val = int(raw_max_fetch) if raw_max_fetch not in (None, "") else 0
+    except (TypeError, ValueError):
+        max_fetch_val = 0
+    max_fetch = 0 if max_fetch_val <= 0 else max(10, min(50000, max_fetch_val))
+
+    try:
+        batch_size = max(10, min(1000, int(cfg.get("batch_size", 200))))
+    except (TypeError, ValueError):
+        batch_size = 200
+
+    try:
+        lookback_days = max(0, int(cfg.get("lookback_days", 0) or 0))
+    except (TypeError, ValueError):
+        lookback_days = 0
+
     factory = imap_factory or (lambda h, p: imaplib.IMAP4_SSL(h, p, ssl_context=_mail_ssl_context(), timeout=20))
 
     imported = 0
     checked = 0
+    total_available = 0
+    remaining = 0
     uidvalidity = ""
     conn = None
     try:
@@ -297,17 +315,45 @@ def sync_mailbox_once(
         _, info = conn.response("UIDVALIDITY")
         uidvalidity = info[0].decode(errors="replace").strip() if info and info[0] else "unknown"
 
-        status, data = conn.uid("search", None, "ALL")
+        if lookback_days > 0:
+            since_dt = datetime.now(timezone.utc) - timedelta(days=lookback_days)
+            since_str = since_dt.strftime("%d-%b-%Y")
+            status, data = conn.uid("search", None, "SINCE", since_str)
+        else:
+            status, data = conn.uid("search", None, "ALL")
         if status != "OK" or not data or not data[0]:
             store.record_sync_result(folder=folder, uidvalidity=uidvalidity, imported=0, error="")
-            return {"ok": True, "imported": 0, "checked": 0, "message": "Mailbox checked — no messages found."}
+            return {
+                "ok": True,
+                "imported": 0,
+                "checked": 0,
+                "total_available": 0,
+                "remaining": 0,
+                "message": "Mailbox checked — no messages found.",
+            }
 
-        uids = data[0].split()[-max_fetch:]
-        for uid_b in uids:
+        all_uids = data[0].split()
+        if max_fetch > 0:
+            target_uids = all_uids[-max_fetch:]
+        else:
+            target_uids = all_uids
+        total_available = len(target_uids)
+
+        # Walk newest-first and skip UIDs already imported
+        pending_uids: list[bytes] = []
+        for uid_b in reversed(target_uids):
             uid_str = uid_b.decode(errors="replace")
             source_key = f"imap:{user.lower()}:{folder}:{uidvalidity}:{uid_str}"
             if store.has_source_key(source_key):
                 continue
+            pending_uids.append(uid_b)
+
+        uids = pending_uids[:batch_size]
+        remaining = max(0, len(pending_uids) - len(uids))
+
+        for uid_b in uids:
+            uid_str = uid_b.decode(errors="replace")
+            source_key = f"imap:{user.lower()}:{folder}:{uidvalidity}:{uid_str}"
             checked += 1
             res, records = conn.uid("fetch", uid_b, "(FLAGS RFC822)")
             if res != "OK" or not records:
@@ -335,11 +381,16 @@ def sync_mailbox_once(
                 imported += 1
 
         store.record_sync_result(folder=folder, uidvalidity=uidvalidity, imported=imported, error="")
+        msg = f"Synced {folder}: {imported} new message(s) imported."
+        if remaining > 0:
+            msg += f" {remaining} older message(s) remaining (sync again to continue backfill)."
         return {
             "ok": True,
             "imported": imported,
             "checked": checked,
-            "message": f"Synced {folder}: {imported} new message(s) imported.",
+            "total_available": total_available,
+            "remaining": remaining,
+            "message": msg,
         }
     except Exception as exc:
         friendly = _friendly_imap_error(exc, provider=provider)
