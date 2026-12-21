@@ -1,0 +1,104 @@
+name: Build AENEAS Installers (All 5 Platforms)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+  build-windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PyInstaller
+        run: python -m pip install pyinstaller
+      - name: Bundle AENEAS.exe
+        run: pyinstaller packaging/aeneas.spec --noconfirm
+      - name: Build Windows Setup Installer (Inno Setup)
+        run: iscc packaging\windows\aeneas.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AENEAS-Windows-Installer
+          path: artifacts/*.exe
+
+  build-macos:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PyInstaller
+        run: python -m pip install pyinstaller
+      - name: Bundle AENEAS.app
+        run: pyinstaller packaging/aeneas.spec --noconfirm
+      - name: Package macOS zip
+        run: |
+          mkdir -p artifacts
+          ditto -c -k --sequesterRsrc --keepParent "dist/AENEAS.app" "artifacts/AENEAS-macOS.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AENEAS-macOS-App
+          path: artifacts/*.zip
+
+  build-linux-deb:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Debian / ChromeOS .deb
+        run: ./packaging/build-deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AENEAS-Linux-ChromeOS-Deb
+          path: artifacts/*.deb
+
+  build-android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build Android App Bundle (.aab) and APK
+        working-directory: packaging/android
+        run: gradle bundleRelease assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AENEAS-Android-PlayStore
+          path: |
+            packaging/android/app/build/outputs/bundle/release/*.aab
+            packaging/android/app/build/outputs/apk/release/*.apk
+
+  build-kaios:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build KaiOS 2.5 and 3.0 KaiStore zip packages
+        run: ./packaging/kaios/build-kaios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AENEAS-KaiOS-KaiStore
+          path: artifacts/AENEAS-KaiOS-*.zip
